@@ -10,10 +10,12 @@
 #   ./install.sh .                              # instala en el directorio actual
 #
 # --update vs --force vs --migrate:
-#   --update reemplaza la MAQUINARIA (docs/, tools/, agentes, skills, init.sh,
-#   settings.json, .claude/CLAUDE.md, AGENTS.md…) a la última versión del kit,
-#   pero PRESERVA tu estado: feature_list.json, project-spec.md, progress/,
-#   features/ y harness.config.sh. Hace backup de settings.json antes de tocarlo.
+#   --update reemplaza la MAQUINARIA (docs/ del arnés, tools/, agentes, skills,
+#   init.sh, settings.json, .claude/CLAUDE.md, AGENTS.md…) a la última versión
+#   del kit, pero PRESERVA tu estado: feature_list.json, project-spec.md,
+#   progress/, features/, harness.config.sh y los tres docs que el bootstrap
+#   personaliza por proyecto (docs/architecture.md, conventions.md,
+#   verification.md). Hace backup de settings.json antes de tocarlo.
 #   --force, en cambio, sobreescribe TODO (úsalo solo para re-sembrar de cero).
 #   --migrate convierte un install VIEJO de layout plano (arnés en la raíz) al
 #   layout consolidado (harness-kit/ + .claude/): hace backup .tgz, mueve tu
@@ -90,6 +92,12 @@ CLAUDE_DST="$TARGET/.claude"      # <proyecto>/.claude
 # Docs que pertenecen al arnés (el resto de docs/ son del usuario y se preservan).
 HARNESS_DOCS=( workflow tdd gherkin mutation-testing architecture conventions verification refactoring )
 
+# De esos, los tres que harness_bootstrap PERSONALIZA con las reglas reales del
+# proyecto. El kit solo aporta la plantilla inicial: a partir del bootstrap son
+# ESTADO del proyecto, no maquinaria, y el judge evalúa el código contra ellos.
+# Por eso --update los preserva y --migrate los mueve en vez de borrarlos.
+PERSONALIZED_DOCS=( architecture conventions verification )
+
 # ── Modo migración: layout plano (viejo) → consolidado ──────────────────
 if [ "$MIGRATE" -eq 1 ]; then
   if [ -d "$KIT_DST" ]; then
@@ -150,6 +158,13 @@ if [ "$MIGRATE" -eq 1 ]; then
   fi
 
   # 3. Quitar la maquinaria PLANA de la raíz (los docs del usuario se preservan).
+  #    Los docs personalizados NO son maquinaria: se MUEVEN a harness-kit/docs/.
+  #    Si se borraran, el paso de re-siembra los repondría como plantilla virgen
+  #    y la migración perdería en silencio las reglas reales del proyecto.
+  mkdir -p "$KIT_DST/docs"
+  for pd in "${PERSONALIZED_DOCS[@]}"; do
+    [ -f "$TARGET/docs/$pd.md" ] && mv "$TARGET/docs/$pd.md" "$KIT_DST/docs/$pd.md"
+  done
   for hd in "${HARNESS_DOCS[@]}"; do rm -f "$TARGET/docs/$hd.md"; done
   rmdir "$TARGET/docs" 2>/dev/null || true   # solo si quedó vacío (si hay docs propios, queda)
   rm -rf "$TARGET/tools"
@@ -180,13 +195,14 @@ KIT_MACHINERY=(
   "CLAUDE.md" "AGENTS.md" "CHECKPOINTS.md" "QUICKSTART.md" "init.sh"
   "model-map.yaml" "docs/model-fit.md"
   "docs/workflow.md" "docs/tdd.md" "docs/gherkin.md" "docs/mutation-testing.md"
-  "docs/architecture.md" "docs/conventions.md" "docs/verification.md" "docs/refactoring.md"
+  "docs/refactoring.md"
   "docs/design/PLANTILLA-DDR.md" "docs/complejidad.md"
   "docs/aposd-integracion.md" "docs/aposd-plan-implementacion.md"
   "tools/run-tests.sh" "tools/test-affected.sh" "tools/run-mutation.sh"
   "tools/harness-env.sh" "tools/mutate.py" "tools/run-opencode.sh"
   "tools/resolve-model.py" "tools/complexity-scan.sh" "tools/mirror-check.sh"
   "tools/guard-mem.sh" "tools/test-map.sh" "tools/stryker-runner.sh"
+  "tools/audit.py" "tools/run-auditor.sh" "docs/plan-comite-audit.md"
 )
 
 # ── 1a'. ESTADO del usuario → harness-kit/ (se PRESERVA en --update) ────
@@ -197,10 +213,22 @@ KIT_SEED=(
   "docs/design/INDEX.md"
 )
 
+# ── 1a''. DOCS PERSONALIZADOS por proyecto (se PRESERVAN en --update) ───
+# Mismo trato que KIT_SEED, y por la misma razón: el kit siembra la plantilla,
+# el proyecto la reescribe. Estuvieron en KIT_MACHINERY hasta el 2026-08-23 y
+# eso hacía que un --update rutinario los pisara SIN AVISO — costó el
+# architecture.md de responder_service, que no estaba en git (el arnés es
+# local-only por defecto) y no se pudo recuperar. Si de verdad querés volver a
+# la plantilla del kit: borrá el archivo y reinstalá, o usá --force.
+KIT_PERSONALIZED=(
+  "docs/architecture.md" "docs/conventions.md" "docs/verification.md"
+)
+
 # ── 1b. Subagentes → .claude/agents/ (maquinaria) ───────────────────────
 AGENT_FILES=(
   "craftsman_lead.md" "spec_partner.md" "gherkin_author.md" "design_partner.md"
   "tdd_craftsman.md" "judge.md" "mutation_tester.md" "harness_bootstrap.md"
+  "auditor.md"
 )
 
 # ── 1b''. Subagentes opencode Go → harness-kit/.opencode/agents/ (maquinaria)
@@ -208,8 +236,11 @@ AGENT_FILES=(
 # y craftsman_lead.md). spec_partner/design_partner/judge/craftsman_lead corren
 # vía Claude Agent(), no necesitan definición opencode. opencode lee .opencode/agents/
 # desde el cwd; run-opencode.sh hace cd a harness-kit/, por eso viven ahí.
+# `auditor` es la excepción: lo usa el panel de comite-audit en CUALQUIER perfil
+# (run-auditor.sh también hace cd a harness-kit/).
 OPENCODE_AGENT_FILES=(
   "gherkin_author.md" "tdd_craftsman.md" "mutation_tester.md" "harness_bootstrap.md"
+  "auditor.md"
 )
 
 # ── 1b'. Skills transversales → .claude/skills/ (maquinaria) ────────────
@@ -223,6 +254,9 @@ SKILL_FILES=(
   "aposd-design/SKILL.md"
   "aposd-design/references/red-flags.md" "aposd-design/references/puerta-humana.md"
   "aposd-design/references/integracion-sdd.md"
+  "comite-audit/SKILL.md"
+  "comite-audit/references/lentes.md" "comite-audit/references/formato-hallazgo.md"
+  "comite-audit/references/rondas.md" "comite-audit/references/puerta-y-ledger.md"
 )
 
 copy_one() {  # src dst force
@@ -250,7 +284,7 @@ for a in "${OPENCODE_AGENT_FILES[@]}"; do
   case $? in 0) copied=$((copied+1)) ;; 2) skipped=$((skipped+1)) ;; esac
 done
 # Estado del usuario: en --update se preserva (force=SEED_FORCE, no forzado).
-for rel in "${KIT_SEED[@]}"; do
+for rel in "${KIT_SEED[@]}" "${KIT_PERSONALIZED[@]}"; do
   if [ "$UPDATE" -eq 1 ] && [ -f "$KIT_DST/$rel" ]; then
     preserved=$((preserved+1)); continue
   fi
@@ -263,6 +297,22 @@ mkdir -p "$KIT_DST/features"
 [ -f "$KIT_DST/features/.gitkeep" ] || : > "$KIT_DST/features/.gitkeep"
 
 ok "Archivos copiados: $copied (saltados: $skipped; estado preservado: $preserved)"
+
+# Un doc personalizado que sigue siendo IDÉNTICO a la plantilla del kit significa
+# que el judge está evaluando "¿respeta la arquitectura?" contra un documento
+# lleno de TODO: el control pasa en vacío y nadie se entera. Así estuvo
+# responder_service durante 12 features cerradas. Detectarlo acá es gratis.
+VIRGIN=""
+for rel in "${KIT_PERSONALIZED[@]}"; do
+  [ -f "$KIT_DST/$rel" ] || continue
+  cmp -s "$KIT_DIR/$rel" "$KIT_DST/$rel" && VIRGIN="$VIRGIN $rel"
+done
+if [ -n "$VIRGIN" ]; then
+  warn "docs de calidad SIN personalizar (siguen siendo la plantilla del kit):"
+  for rel in $VIRGIN; do echo "          $KIT_SUBDIR/$rel"; done
+  echo "          El judge evalúa el código contra ellos. Mientras digan TODO,"
+  echo "          ese control aprueba en vacío. Corré el subagente harness_bootstrap."
+fi
 
 # ── 1c. .claude/settings.json (hooks → harness-kit/*) ───────────────────
 # Reescribe las rutas del settings.json del kit (layout plano) al layout

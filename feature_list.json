@@ -15,6 +15,8 @@
     "sdd_required_when": "feature has \"sdd\": true",
     "design_default": true,
     "design_required_when": "feature has \"design\": true (hereda design_default si falta; ausente = true). Apaga la FASE design_partner, nunca la lente de red flags del judge (esa cuesta cero corridas extra y corre siempre).",
+    "audit_default": "plan",
+    "audit_required_when": "skill comite-audit. audit_default: plan (auditoría de plan antes del primer Gherkin y delta cuando el plan cambia) | ofrecer (el lead la propone y espera el sí del humano) | off. Ausente = ofrecer: las instalaciones existentes no reciben la clave en --update y la auditoría cuesta corridas en varios proveedores. Por feature: \"audit\": \"estructural\" fuerza el modo estructural; \"audit\": false lo apaga.",
     "out_of_scope_field": "una feature pending con \"sdd\": true puede declarar \"out_of_scope\": [\"...\"] (no-goals explícitos); lo escribe spec_partner durante la conversación. No se añade retroactivamente a features ya \"done\"."
   },
   "features": [

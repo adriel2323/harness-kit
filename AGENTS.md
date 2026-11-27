@@ -56,9 +56,11 @@
 | `tools/run-tests.sh`         | Wrapper agnóstico: corre la suite (`--one <file>` para un solo test)         | Para verificar |
 | `tools/test-affected.sh`     | Hook PostToolUse: corre solo el test del archivo editado (loop rápido)       | Automático tras Edit/Write |
 | `tools/run-mutation.sh`      | Wrapper: corre la mutación desde la raíz del proyecto, con el entorno cargado | Fase de mutación |
-| `.opencode/agents/`         | Subagentes opencode Go (`gherkin_author`, `tdd_craftsman`, `mutation_tester`, `harness_bootstrap`) — para el perfil híbrido | Si `active_profile` == `opencode_go` |
-| `.claude/agents/`            | `harness_bootstrap`, `craftsman_lead`, `spec_partner`, `gherkin_author`, `design_partner`, `tdd_craftsman`, `judge`, `mutation_tester` | Si orquestas trabajo |
-| `.claude/skills/`            | `commit-hygiene` (commits limpios), `branch-pr` (rama y PR), `progress-log` (bitácoras y anti-teléfono), `ponytail` (escalera YAGNI/reuse-first, always-on), `ponytail-review` (caza over-engineering para el `judge`), `threat-lens` (seguridad: escenarios de abuso `@sec` en fase spec/gherkin + checks para el `judge`), `aposd-design` (diseño de módulos e interfaces según Ousterhout: diagnóstico de complejidad, DDR con interfaz congelada, catálogo de red flags) | Al commitear, PR, registrar progreso, o escribir/revisar código |
+| `.opencode/agents/`         | Subagentes opencode Go (`gherkin_author`, `tdd_craftsman`, `mutation_tester`, `harness_bootstrap`) — para el perfil híbrido — y `auditor` (panel de `comite-audit`, en cualquier perfil) | Si `active_profile` == `opencode_go`, o al correr una auditoría |
+| `tools/audit.py`             | Maquinaria de `comite-audit` sin LLM: manifiesto, panel y prompts, citas, consolidación y veredicto, deriva, reactivación del ledger | Al correr una auditoría o al abrir la spec de una feature (reactivación) |
+| `tools/run-auditor.sh`       | Corre un auditor del panel vía opencode y guarda su informe | Lo invoca `audit.py run` |
+| `.claude/agents/`            | `harness_bootstrap`, `craftsman_lead`, `spec_partner`, `gherkin_author`, `design_partner`, `tdd_craftsman`, `judge`, `mutation_tester`, `auditor` (panel de `comite-audit`) | Si orquestas trabajo |
+| `.claude/skills/`            | `commit-hygiene` (commits limpios), `branch-pr` (rama y PR), `progress-log` (bitácoras y anti-teléfono), `ponytail` (escalera YAGNI/reuse-first, always-on), `ponytail-review` (caza over-engineering para el `judge`), `threat-lens` (seguridad: escenarios de abuso `@sec` en fase spec/gherkin + checks para el `judge`), `aposd-design` (diseño de módulos e interfaces según Ousterhout: diagnóstico de complejidad, DDR con interfaz congelada, catálogo de red flags), `comite-audit` (auditoría independiente de spec, arquitectura y plan con un panel de varios proveedores; modos plan/delta/hito/estructural y ledger de hallazgos) | Al commitear, PR, registrar progreso, o escribir/revisar código |
 | `model-map.yaml`             | Fuente de verdad `fase → tier → modelo` (perfiles anthropic y opencode_go); se lee 1× al arrancar | Antes de lanzar subagentes |
 
 > Las rutas del código y los tests no están hardcodeadas: las define
@@ -88,6 +90,7 @@
 
 pending
   → [spec_partner]   conversación → project-spec.md
+  → [comite-audit]   progress/audit_<id>.md   (spec de proyecto/épica o plan cambiado)
   → [gherkin_author] project-spec.md → features/<name>.feature   (status: spec_ready)
   → [design_partner] → docs/design/DDR-<id>-<slug>.md   (si la fase está activa)
   → ⏸ HUMANO APRUEBA los escenarios (+ elige diseño si el carril es estructural)

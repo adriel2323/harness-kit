@@ -9,9 +9,10 @@
 #   ./update-all.sh --prune    # quita del registro las rutas que ya no existen
 #
 # Cada proyecto se actualiza con `install.sh <ruta> --update`, que refresca la
-# MAQUINARIA (docs/, tools/, agentes, skills, settings.json…) y PRESERVA tu
-# estado (feature_list.json, project-spec.md, progress/, features/,
-# harness.config.sh). El registro lo alimenta el propio install.sh.
+# MAQUINARIA (docs/ del arnés, tools/, agentes, skills, settings.json…) y
+# PRESERVA tu estado (feature_list.json, project-spec.md, progress/, features/,
+# harness.config.sh y los docs que el bootstrap personaliza: architecture.md,
+# conventions.md, verification.md). El registro lo alimenta el propio install.sh.
 set -u
 
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[0;33m'; BLUE='\033[0;34m'; NC='\033[0m'
@@ -61,10 +62,28 @@ installed_version() {  # path
 # que esto es un aviso, no un error.
 NEW_KNOBS="HARNESS_MEM_MAX HARNESS_MUTATION_TIMEOUT HARNESS_MUTATION_CONCURRENCY HARNESS_MUTATION_MEM_MAX HARNESS_MUTATION_RANGE_FMT HARNESS_MUTATION_DIFF_BASE"
 
+# Knobs que solo tienen sentido para un mutador concreto. Avisar de los otros es
+# ruido permanente: un proyecto Python NUNCA va a querer HARNESS_MUTATION_RANGE_FMT
+# (mutate.py no acepta rangos de linea) ni CONCURRENCY (es secuencial), y uno de
+# Stryker no lee HARNESS_MUTATION_TIMEOUT (su timeout vive en su propio config).
+# Un aviso que siempre esta y nunca se puede resolver se aprende a ignorar, y
+# entonces tapa a los que si importan.
+STRYKER_ONLY="HARNESS_MUTATION_CONCURRENCY HARNESS_MUTATION_MEM_MAX HARNESS_MUTATION_RANGE_FMT HARNESS_MUTATION_DIFF_BASE"
+MUTATEPY_ONLY="HARNESS_MUTATION_TIMEOUT"
+
 missing_knobs() {  # path -> lista de variables ausentes (vacio si estan todas)
-  local cfg="$1/$KIT_SUBDIR/harness.config.sh" out="" v
+  local cfg="$1/$KIT_SUBDIR/harness.config.sh" out="" v mutcmd
   [ -f "$cfg" ] || return 0
+  # Con que mutador corre este proyecto. Si no se puede saber (config a medio
+  # bootstrapear), no se filtra nada: mejor avisar de mas que de menos.
+  mutcmd="$(grep -m1 "^[[:space:]]*HARNESS_MUTATION_CMD=" "$cfg" || true)"
   for v in $NEW_KNOBS; do
+    case " $STRYKER_ONLY " in
+      *" $v "*) case "$mutcmd" in *stryker*) ;; *mutate.py*) continue ;; esac ;;
+    esac
+    case " $MUTATEPY_ONLY " in
+      *" $v "*) case "$mutcmd" in *mutate.py*) ;; *stryker*) continue ;; esac ;;
+    esac
     grep -q "^[[:space:]]*$v=" "$cfg" || out="$out $v"
   done
   printf '%s' "${out# }"

@@ -15,6 +15,10 @@ pending
   │  spec_partner — CONVERSACIÓN  ───────────────►  project-spec.md
   │      "We debate various topics and decisions."
   │
+  │  comite-audit — AUDITORÍA DE PLAN ───────────►  progress/audit_<id>.md
+  │      panel de varios proveedores, a ciegas + verificación cruzada
+  │      (solo spec de proyecto/épica, o plan que cambió; parada de proyecto)
+  │
   │  gherkin_author — DESTILACIÓN ───────────────►  features/<name>.feature
   │      ".feature files from the project-spec.md"
   │
@@ -129,6 +133,20 @@ sirvan. La prueba de mutación introduce defectos y exige que algún test
 falle. Es cara en CPU —reejecuta la suite por cada mutante— pero es la
 medida real de si la red atrapa peces. Ver `docs/mutation-testing.md`.
 
+### 1bis. La auditoría mira el sistema, no la feature
+
+El `judge` revisa muy bien **una** feature; nada revisaba el **conjunto**: si la
+spec, la arquitectura y el plan cierran entre sí, o si el plan está
+sobredimensionado. La skill `comite-audit` lo hace en paradas **de proyecto**
+(spec de proyecto o épica antes del primer Gherkin, plan que cambió, hito), con
+un panel de modelos de **proveedores distintos** al autor, una ronda a ciegas y
+una verificación cruzada. Viene de un caso real: los hallazgos que
+sobrevivieron los encontró la segunda pasada, la simplificación de mayor valor
+no la propuso ningún auditor (de ahí la lente contrafáctica), y el plan
+reescrito nunca se re-auditó (de ahí el modo `delta` y el ledger). Detalle en
+`docs/plan-comite-audit.md`. No es una segunda puerta por feature: en el modo
+`estructural` viaja en la misma parada del `.feature`.
+
 ## Mapa de artefactos (quién escribe qué)
 
 | Archivo                          | Lo escribe        | Contiene                                            |
@@ -137,6 +155,9 @@ medida real de si la red atrapa peces. Ver `docs/mutation-testing.md`.
 | `project-spec.md`                | spec_partner      | Spec conversada: propósito, contrato, decisiones    |
 | `features/<name>.feature`        | gherkin_author    | Escenarios Gherkin `@s1..@sn` (el contrato firmado) |
 | `docs/design/DDR-<id>-<slug>.md` | design_partner    | Decisión de diseño **por módulo**: opciones, descartadas y **interfaz congelada** |
+| `progress/audit/<id>/`           | auditor + `tools/audit.py` | Manifiesto (con sha256), informes R1/R3, citas verificadas |
+| `progress/audit_<id>.md`         | `tools/audit.py consolidate` + humano (matriz) | Dictamen consolidado, veredicto derivado y matriz de decisión |
+| `progress/audit_ledger.md`       | craftsman_lead    | Hallazgos con estado y `reactivar_si`: lo que no se vuelve a pagar |
 | `docs/design/INDEX.md`           | design_partner (fila) + craftsman_lead (estado) | Índice `módulo → DDR → estado`: lo que evita abrir puerta dos veces |
 | código + tests                   | tdd_craftsman     | Producción y tests, tallados por TDD                |
 | `progress/tdd_<name>.md`         | tdd_craftsman     | Bitácora de ciclos + mapa `@s → test`               |

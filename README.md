@@ -104,10 +104,15 @@ ya lo instalaste, **sin pisar tu trabajo**:
 ./update-all.sh --prune                    # quita del registro rutas que ya no existen
 ```
 
-- **`--update`** reemplaza la maquinaria (docs/, tools/, agentes, skills,
-  `init.sh`, `settings.json`…) a la última versión, pero **preserva tu estado**:
-  `feature_list.json`, `project-spec.md`, `progress/`, `features/` y
-  `harness.config.sh`. Hace backup de `settings.json` antes de regenerarlo.
+- **`--update`** reemplaza la maquinaria (docs/ del arnés, tools/, agentes,
+  skills, `init.sh`, `settings.json`…) a la última versión, pero **preserva tu
+  estado**: `feature_list.json`, `project-spec.md`, `progress/`, `features/`,
+  `harness.config.sh` y los tres docs de calidad que el bootstrap personaliza
+  por proyecto (`docs/architecture.md`, `docs/conventions.md`,
+  `docs/verification.md`). Hace backup de `settings.json` antes de regenerarlo.
+  Si alguno de esos tres sigue siendo la plantilla del kit, te avisa: el
+  `judge` evalúa el código contra ellos, y mientras digan `TODO:` ese control
+  aprueba en vacío.
 - Cada instalación queda anotada en un **registro local** (`.harness-installs`,
   ignorado por git) con su ruta y versión; `update-all.sh` lo recorre para
   actualizarlas todas con un comando.

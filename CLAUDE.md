@@ -47,6 +47,10 @@ coordinar y custodiar la disciplina**, nunca implementar.
   - `design_partner` → decide dónde vive el código y qué firma tiene, antes
     del TDD; escribe `docs/design/DDR-<id>-<slug>.md`. Fase apagable
     (`rules.design_default` / `"design"` por feature; ausente = `true`).
+  - `auditor` (skill `comite-audit`) → auditoría independiente de spec,
+    arquitectura y plan con un panel de **proveedores distintos** al autor
+    (`model-map.yaml → audit_panel`): spec de proyecto/épica antes del
+    primer Gherkin, plan que cambió (`delta`), hito, o DDR estructural.
   - `tdd_craftsman` → ciclo Rojo-Verde-Refactor de **una** feature aprobada,
     dentro de la interfaz congelada del DDR si lo hay.
   - `judge` → aprueba o rechaza (el review es el juego entero).

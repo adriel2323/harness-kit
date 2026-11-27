@@ -11,14 +11,26 @@
 active_profile: anthropic
 
 profiles:
+  anthropic_fable:
+    # tier → modelo. `agent_model` es el alias que acepta la herramienta `Agent`
+    # de Claude Code (opus/sonnet/haiku/fable). `id` y `price_in_out` ($/MTok
+    # in·out) son para documentación y para el cálculo de coste del banco A/B.
+    tiers:
+      deep:     { agent_model: fable,   id: claude-fable,   }
+      standard: { agent_model: opus,   id: claude-opus-5,   price_in_out: "5·25" }
+      cheap:    { agent_model: sonnet, id: claude-sonnet-5, price_in_out: "3·15" }
+    # Cadena de degradación si el modelo asignado no está disponible: baja al
+    # siguiente tier y REGÍSTRALO (no falles en silencio). Ver craftsman_lead.
+    degrade: [deep, standard, cheap]
+
   anthropic:
     # tier → modelo. `agent_model` es el alias que acepta la herramienta `Agent`
     # de Claude Code (opus/sonnet/haiku/fable). `id` y `price_in_out` ($/MTok
     # in·out) son para documentación y para el cálculo de coste del banco A/B.
     tiers:
-      deep:     { agent_model: opus,   id: claude-opus-4-8,   price_in_out: "5·25" }
-      standard: { agent_model: sonnet, id: claude-sonnet-4-6, price_in_out: "3·15" }
-      cheap:    { agent_model: haiku,  id: claude-haiku-4-5,  price_in_out: "1·5" }
+      deep:     { agent_model: opus,   id: claude-opus-5-5,   price_in_out: "4·20" }
+      standard: { agent_model: sonnet, id: claude-sonnet-5-5, price_in_out: "2·10" }
+      cheap:    { agent_model: haiku,  id: claude-haiku-5-5,  price_in_out: "0.10·0.50" }
     # Cadena de degradación si el modelo asignado no está disponible: baja al
     # siguiente tier y REGÍSTRALO (no falles en silencio). Ver craftsman_lead.
     degrade: [deep, standard, cheap]
@@ -57,6 +69,29 @@ phase_tiers:
   harness_bootstrap: cheap     # detección de stack; casi un script
   cierre:            cheap     # flip de estado (R1): lo hace el lead, sin subagente
   Explore:           cheap     # barrido de lectura
+
+# Panel de la skill comite-audit (lo lee tools/audit.py). Independiente de
+# active_profile: un panel mezcla proveedores a propósito.
+# Reglas: en R1, por lente, auditores de proveedores distintos y preferentemente
+# fuera del proveedor del autor de la spec (fase spec_partner); en R3 nadie
+# verifica hallazgos de su propio proveedor. Si no se alcanza min_vendors, el
+# dictamen sale marcado PANEL MONOPROVEEDOR. Ver docs/plan-comite-audit.md §6.
+#   channel agent    → el lead lanza Agent(subagent_type="auditor", model=<model>)
+#   channel opencode → tools/run-auditor.sh (agente .opencode/agents/auditor.md)
+# `vendor` es la empresa que entrena el modelo, no el revendedor (glm por
+# opencode-go es zhipu): es lo que importa para el sesgo.
+audit_panel:
+  min_vendors: 2
+  auditors:
+    - { alias: astra, vendor: openai,    channel: opencode, model: openai/gpt-6-astra,  variant: max }
+    - { alias: sol,   vendor: openai,    channel: opencode, model: openai/gpt-6.1-sol,  variant: high }
+    - { alias: glm,   vendor: zhipu,     channel: opencode, model: opencode-go/glm-5.2 }
+    - { alias: opus,  vendor: anthropic, channel: agent,    model: opus }
+  modes:
+    plan:        { lenses: [L1, L2, L3, L4], per_lens: 2 }
+    delta:       { lenses: [L3, L4],         per_lens: 2 }
+    hito:        { lenses: [L3],             per_lens: 1 }
+    estructural: { lenses: [L2, L4],         per_lens: 1 }
 
 # Overrides por fase: permiten asignar un modelo CONCRETO distinto al que
 # le tocaria por tier. Solo se activan si active_profile NO es anthropic.
