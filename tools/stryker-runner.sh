@@ -33,13 +33,26 @@ cd "$HARNESS_PROJECT_ROOT_ABS" || exit 1
 
 # Binario local antes que npx/pnpm dlx: asi el script no depende de cual sea el
 # gestor de paquetes del proyecto (este usa pnpm; otros, npm o yarn).
+#
+# El fallback a npx se COMPRUEBA antes de usarlo. `npx --no-install stryker` no
+# falla "porque no hay stryker": npm resuelve ese nombre contra el registro y
+# contesta `missing packages: ["stryker@1.0.1"]` — un paquete viejo y ajeno,
+# nada que ver con @stryker-mutator/core. Visto el 2026-08-23 en
+# external-service-api, que usaba `pnpm dlx` y no tiene Stryker local: el
+# mensaje que llegaba era de npm y mandaba a instalar el paquete equivocado.
+# Con el chequeo previo, ese caso cae al mensaje del arnes, que dice la verdad.
+# El fallback igual sirve, y por eso queda: en un monorepo el binario puede
+# estar en el node_modules de la raiz y npx lo encuentra subiendo.
 if [ -x "node_modules/.bin/stryker" ]; then
   STRYKER=(node_modules/.bin/stryker)
-elif command -v npx >/dev/null 2>&1; then
+elif command -v npx >/dev/null 2>&1 && npx --no-install stryker --version >/dev/null 2>&1; then
   STRYKER=(npx --no-install stryker)
 else
-  echo "[stryker-runner] Stryker no esta instalado. Corre:" >&2
-  echo "  pnpm add -D @stryker-mutator/core @stryker-mutator/tap-runner" >&2
+  echo "[stryker-runner] Stryker no esta instalado en este proyecto. Corre:" >&2
+  echo "  pnpm add -D @stryker-mutator/core" >&2
+  echo "  (mas el plugin del runner que uses: @stryker-mutator/vitest-runner," >&2
+  echo "   @stryker-mutator/jest-runner, @stryker-mutator/tap-runner...; con" >&2
+  echo "   testRunner \"command\" no hace falta plugin.)" >&2
   exit 1
 fi
 
