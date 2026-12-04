@@ -239,7 +239,7 @@ Todo lo demás de los planes de origen se mantiene: P1 D1 a D8, P2 D1 a D8, knob
 | R2.6 | **hecho** | 2026-12-04 | Gatekeeper del lead: si no llega el informe, `harness.sh handoff-show` antes de `SendMessage`. Agente Sonnet |
 | R2.7 | pendiente: medir sobre 6 sesiones reales. `update-all` ya corrido (2026-12-04): 22/22 proyectos en `ee0a085`, 0 fallidas | | |
 | R2.8 | **hecho** | 2026-12-04 | `harness.sh state` (feature activa, sobres, marcas de suite, corridas vivas, último `RESULT` del Stop), en el arranque del lead. La aprobación de escenarios no tiene marca en el arnés: `state` remite a `progress/current.md`. Agente Sonnet |
-| R3.0 | pendiente (feature de `web-artefactos`) | | |
+| R3.0 | **hecho** | 2026-12-04 | Feature 8 `postgres_16` de `web-artefactos`, rama `chore/postgres-16` (973d521 + cierre dcd89c5, sin merge ni push: decide el usuario). Integración verde contra 16 (run r62qnac, 41 s); judge aprobado; mutación no aplicable (decisión del usuario) |
 | R3.1 | **hecho** (v1) | 2026-12-04 | `tools/testdb.py` + `testdb.sh` (`harness-testdb`): up/down/status/acquire/release/exec/who/log/gc, plantilla por hash de migraciones, rol por lease sin CREATEROLE, REVOKE CONNECT entre proyectos y **barrido** de las bases que el código crea por su cuenta, epoch **dentro del cluster** (un `docker restart` sobre tmpfs conserva los labels pero no los datos). 4 tests con Docker real (`test_testdb.py`, ~16 s). Desvío: no hay variante con docker falso; los casos de borde se probaron contra el contenedor real |
 | R3.2 | pendiente (feature de `web-artefactos`) | | |
 | R3.3 | pendiente | | |
