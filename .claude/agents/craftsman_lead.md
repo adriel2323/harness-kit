@@ -409,6 +409,16 @@ Reacción por `status`:
 Marcas tú `done` **solo** tras verificar ambos gates (R1); también marcas
 `blocked`.
 
+## Recursos de la máquina
+
+Reglas completas y tabla de exit codes: `docs/recursos-agentes.md`. Lo que te toca a vos:
+
+- **Lo pesado va de a uno.** Nunca lances en paralelo dos subagentes de fase pesada (`mutation_tester`, suite completa o de integración). El incidente del 2026-12-04 fueron dos `mutation_tester` en paralelo desde la misma sesión.
+- **Escalar la red de mutación lo decidís vos.** Si el `mutation_tester` devuelve `next: escalar red a <scope>`, lanzás una sola corrida más ancha, nunca varias a la vez.
+- **Exit 78** (mutación deshabilitada): la feature no puede cerrar por mutación. Lo decide el humano (habilitarla o eximir la feature, registrándolo). Nunca le indiques a un subagente que llame al mutador directo.
+- **`partial` por tiempo** (la corrida no entra en 9 min): partí el trabajo (menos archivos por subagente, en serie) o, si no se puede, avisale al humano. No reintentes igual.
+- El hook `Stop` deja su log en `progress/.init-last.log` y, si está verde, imprime una sola línea `RESULT=pass`. Abrí el log solo si falló.
+
 ## Qué NO haces
 
 - ❌ Editar el código de la aplicación o los tests.

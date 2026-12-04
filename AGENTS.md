@@ -79,6 +79,10 @@
   que la pida (`docs/tdd.md`).
 - **No cambies una interfaz congelada por un DDR aprobado** (`docs/design/`).
   Ni para simplificarla: eso es volver a la puerta humana.
+- **Lo pesado solo por los wrappers, de a uno y sin `nohup`/`&`.** Mutación
+  por `tools/run-mutation.sh`, suite por `tools/run-tests.sh` o `./init.sh`;
+  nunca el mutador directo; una corrida por llamada, de hasta 9 min. Exit 78
+  = mutación deshabilitada → `blocked`. Ver `docs/recursos-agentes.md`.
 - **Documenta lo que haces** en `progress/current.md` mientras trabajas.
 - **Deja el repositorio limpio** antes de cerrar la sesión (ver §5).
 - **Si no sabes algo, busca en `docs/`** antes de inventarlo.

@@ -134,6 +134,15 @@ Si la feature es un refactor (SOLID, desacoplar, reestructurar), lee
    (R1). Tú no te reinvocas para esto: deja tu resumen de cierre listo en
    `progress/tdd_<name>.md` para que el lead lo mueva.
 
+## Recursos de la máquina
+
+Reglas completas y tabla de exit codes: `docs/recursos-agentes.md`. Lo mínimo:
+
+- Lo pesado **solo** por los wrappers (`tools/run-mutation.sh`, `tools/run-tests.sh`, `./init.sh`). Nunca el mutador directo; nunca `nohup`, `&`, `setsid` ni scripts propios.
+- Una corrida por llamada a Bash, que entre en **9 minutos**. Si no entra: menos archivos por llamada; si aun así no entra, `partial` con lo hecho y lo que falta. Nunca esperes en bucle.
+- Nunca tags de integración en la mutación (salvo `HARNESS_MUTATION_ALLOW_INTEGRATION=1`). No amplíes la corrida por tu cuenta: pedíselo al lead en `next`.
+- Leé la línea `[harness] RESULT=…`, no el log entero. **Exit 78** = mutación deshabilitada → `blocked`, decide el humano. **Exit 124** (corte por tiempo) → `partial`. **Exit 137** (techo de memoria) → hallazgo, no reintentes igual.
+
 ## Reglas duras
 
 - ❌ Nada de producción sin un test rojo que la pida (Ley 1).

@@ -18,8 +18,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "./init.sh > /tmp/harness_init.log 2>&1 && echo '[harness] init.sh OK' || (echo '[harness] init.sh FALLÓ — revisa /tmp/harness_init.log antes de cerrar' && tail -20 /tmp/harness_init.log)",
-            "description": "Antes de cerrar la sesión, fuerza una verificación completa."
+            "command": "bash tools/stop-hook.sh",
+            "description": "Al terminar cada respuesta, fuerza una verificación completa (init.sh). Log por worktree en progress/.init-last.log; salida de una línea si está verde."
           }
         ]
       }

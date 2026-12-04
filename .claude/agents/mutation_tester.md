@@ -47,14 +47,15 @@ mutante que sobrevive es un agujero en la red.
 4. **Umbral**: la puntuación de mutación de la feature DEBE ser
    ≥ `HARNESS_MUTATION_THRESHOLD` (por defecto **100% sobre las líneas
    nuevas/tocadas**; ver excepciones en `docs/mutation-testing.md`). Si
-   sobreviven mutantes "raros" (que no esperabas), **escalá la red antes de
-   reportar FAIL** — un scope angosto puede dar falsos negativos. El scope
-   efectivo va de más angosto a más ancho: `covers(archivo)` (el mapa
-   declarado que resuelve `tools/test-map.sh`) → `HARNESS_FEAT_SCOPE` → suite
-   completa (`HARNESS_FEAT_SCOPE` vacío). `run-mutation.sh` ya prefiere el mapa
-   `covers:` sobre el scope de feat automáticamente; para forzar la suite
-   completa, vaciá `HARNESS_FEAT_SCOPE` y asegurate de que el archivo no tenga
-   tests que lo declaren, o re-corré esa vez con la suite entera.
+   sobreviven mutantes "raros" (que no esperabas), **no reportes FAIL
+   todavía: pedile al lead que escale la red** (`status: partial`,
+   `next: escalar red a <scope>`). Un scope angosto puede dar falsos
+   negativos, pero ampliarlo es una corrida más pesada y la decide el lead
+   (ver `docs/recursos-agentes.md`, regla 6). El scope efectivo va de más
+   angosto a más ancho: `covers(archivo)` (el mapa declarado que resuelve
+   `tools/test-map.sh`) → `HARNESS_FEAT_SCOPE` → suite completa
+   (`HARNESS_FEAT_SCOPE` vacío). `run-mutation.sh` ya prefiere el mapa
+   `covers:` sobre el scope de feat automáticamente.
    **Exit 3 = FAIL del gate, no warning.** Corré la mutación **sin `--max`**
    (default: evalúa TODOS los mutantes válidos). `--max` es solo debug: si
    trunca, el mutador sale con **exit 3** y el resumen dice `evaluados X de Y`.
@@ -109,6 +110,15 @@ next: <recomendación para el lead, o "-">
   evidencia incompleta (exit 3, la corrida truncó por `--max`). En `risks`
   lista los sobrevivientes y/o el `evaluados X de Y`; en `next`, volver al
   `tdd_craftsman` (sobrevivientes) o re-correr sin `--max` (truncado).
+
+## Recursos de la máquina
+
+Reglas completas y tabla de exit codes: `docs/recursos-agentes.md`. Lo mínimo:
+
+- Lo pesado **solo** por los wrappers (`tools/run-mutation.sh`, `tools/run-tests.sh`, `./init.sh`). Nunca el mutador directo; nunca `nohup`, `&`, `setsid` ni scripts propios.
+- Una corrida por llamada a Bash, que entre en **9 minutos**. Si no entra: menos archivos por llamada; si aun así no entra, `partial` con lo hecho y lo que falta. Nunca esperes en bucle.
+- Nunca tags de integración en la mutación (salvo `HARNESS_MUTATION_ALLOW_INTEGRATION=1`). No amplíes la corrida por tu cuenta: pedíselo al lead en `next`.
+- Leé la línea `[harness] RESULT=…`, no el log entero. **Exit 78** = mutación deshabilitada → `blocked`, decide el humano. **Exit 124** (corte por tiempo) → `partial`. **Exit 137** (techo de memoria) → hallazgo, no reintentes igual.
 
 ## Reglas duras
 

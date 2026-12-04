@@ -19,6 +19,23 @@ case "$CMD" in
   TODO*|"") echo "[harness] HARNESS_MUTATION_CMD sin definir en harness.config.sh" >&2; exit 1 ;;
 esac
 
+# Mutación DESHABILITADA en la config → exit 78, nunca 0 en silencio.
+#
+# Por qué (2026-12-04): en web-artefactos HARNESS_MUTATION_CMD era un `echo`.
+# El wrapper salía con 0 sin mutar nada y los subagentes, sin un camino del
+# arnés, llamaron a gremlins directo con `nohup … &`: dos corridas de
+# integración a la vez y la máquina colgada. Un 78 es una señal clara:
+# `blocked`, lo decide el humano (habilitar la mutación o eximir la feature),
+# y NO se improvisa. Ver docs/recursos-agentes.md (tabla de exit codes).
+_first="${CMD#"${CMD%%[![:space:]]*}"}"; _first="${_first%%[[:space:]]*}"
+case "$_first" in
+  echo|true|:|off|false|disabled|printf)
+    echo "[harness] Mutación DESHABILITADA en harness.config.sh (HARNESS_MUTATION_CMD=$CMD)." >&2
+    echo "[harness] Esto NO es PASS ni FAIL: reportá blocked; decide el humano. No llames al mutador directo." >&2
+    echo "[harness] RESULT=disabled exit=78 class=mutation"
+    exit 78 ;;
+esac
+
 cd "$HARNESS_PROJECT_ROOT_ABS" || exit 1
 
 # Mapa declarado módulo→tests (cabecera `covers:`). Si el archivo a mutar ($1)

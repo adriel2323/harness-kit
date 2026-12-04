@@ -31,3 +31,6 @@ iteraciones/*.local.md
 # Datos de ejemplo (ajusta a tu app)
 .notes.json
 .notes_*.json
+
+# Log del hook Stop, uno por worktree (tools/stop-hook.sh)
+progress/.init-last.log

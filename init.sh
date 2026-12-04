@@ -171,9 +171,14 @@ echo "── 6. Ejecutando tests ───────────────�
 # --fast + scope de feat  → solo el scope (verificación intermedia).
 # --fast sin scope        → avisa y omite (no FAIL: es verificación intermedia).
 # sin flag (Stop hook)    → suite completa = gate de producción (sin cambios).
+#
+# Las dos ramas corren con techo de memoria (tools/guard-mem.sh). Hasta
+# 2026-12-04 este paso hacía `eval` directo: el hook Stop corría la suite
+# completa (p. ej. `go test -race ./...`) SIN techo, en cada respuesta del
+# agente. Ver docs/plan-recursos-integrado.md (R0.1).
 if [ "$FAST" = "1" ] && [ -n "${HARNESS_FEAT_SCOPE:-}" ]; then
   CMD="${HARNESS_FEAT_TEST_CMD//\{scope\}/$HARNESS_FEAT_SCOPE}"
-  if ( cd "$PROJECT_ROOT_ABS" && eval "$CMD" ) 2>&1; then
+  if ( cd "$PROJECT_ROOT_ABS" && bash "$HERE/tools/guard-mem.sh" bash -c "$CMD" ) 2>&1; then
     ok "Tests del scope de feat pasan (--fast)"
   else
     fail "Tests del scope fallaron (--fast)"; EXIT_CODE=1
@@ -181,7 +186,7 @@ if [ "$FAST" = "1" ] && [ -n "${HARNESS_FEAT_SCOPE:-}" ]; then
 elif [ "$FAST" = "1" ]; then
   warn "--fast sin HARNESS_FEAT_SCOPE: paso de tests omitido (verificación intermedia)"
 else
-  if ( cd "$PROJECT_ROOT_ABS" && eval "$HARNESS_TEST_CMD" ) 2>&1; then
+  if bash "$HERE/tools/run-tests.sh" 2>&1; then
     ok "Todos los tests pasan"
   else
     fail "Hay tests rotos (o el comando de tests falló)"
