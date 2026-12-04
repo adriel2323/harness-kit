@@ -1,6 +1,6 @@
 # Plan integrado: recursos de la máquina, Postgres de test y un camino cómodo para el agente
 
-Estado: **Fases 0, 1 y 2 hechas; Fase 3 lado kit (R3.1) hecha (2026-12-04)**, salvo R0.5 (`sudo`) y el `update-all` (OK del usuario); sigue la Fase 3 (evaluación y decisiones del usuario: 2026-12-04, tarde).
+Estado: **Fases 0, 1 y 2 hechas; Fase 3 lado kit (R3.1) hecha; `update-all` corrido en 22/22 proyectos (2026-12-04)**. Pendiente: R3.0/R3.2/R4.1 (features de `web-artefactos` y `mcp-datos`, con puerta humana), R2.7 (medición en sesiones reales) y Fase 5 (muestreo R5.1 en curso hasta el 2026-12-11).
 
 **Este documento manda en orden y alcance.** Los dos planes de origen quedan como detalle de diseño:
 
@@ -223,7 +223,7 @@ Todo lo demás de los planes de origen se mantiene: P1 D1 a D8, P2 D1 a D8, knob
 | R0.2 | **hecho** | 2026-12-04 | `tools/stop-hook.sh`: log en `progress/.init-last.log`, salida `RESULT=` de una línea en verde y fallas sin color en rojo. Sin commit |
 | R0.3 | **hecho** | 2026-12-04 | `run-mutation.sh`: `echo`/`true`/`:`/`off`/`false`/`printf` → 78 + `RESULT=disabled`. Sin commit |
 | R0.4 | **hecho** | 2026-12-04 | `docs/recursos-agentes.md` + sección «Recursos de la máquina» en lead, `tdd_craftsman`, `judge`, `mutation_tester` (y espejos opencode) + `CLAUDE.md`/`AGENTS.md`; el `mutation_tester` le pide al lead escalar la red. Sin commit |
-| R0.5 | pendiente: el usuario corre el `sudo` (hoy `kernel.sysrq=176`) | | |
+| R0.5 | **hecho** | 2026-12-04 | `/etc/sysctl.d/99-sysrq.conf` con `kernel.sysrq=244` (corrido por el usuario); verificado en `/proc/sys/kernel/sysrq` |
 | R1.1 | **hecho** | 2026-12-04 | `tools/heavy_gate.py` + `heavy.sh`: run/submit/wait/status/reap/sample, turno con capacidad, reentrada; 22 tests (`test_heavy_gate.py`). `resume` queda para R2.3 |
 | R1.2 | **hecho** | 2026-12-04 | Aborto de emergencia (1G / 60%, solo de `machine.conf`), TERM + KILL al grupo, limpieza de contenedores `harness.run=<id>` |
 | R1.3 | **hecho** | 2026-12-04 | `harness_heavy_wrap` en `harness-env.sh`; run-mutation (después del 78), run-tests sin `--one`, stryker/gremlins-runner; init.sh 75 + `.suite-pendiente`; stop-hook espera 60 s y no falla; raíz del worktree desde el cwd. Bug encontrado por los tests: bucle con `HARNESS_GUARD=off` (corregido). 9 tests (`test_recursos_fase1.py`) |
@@ -237,7 +237,7 @@ Todo lo demás de los planes de origen se mantiene: P1 D1 a D8, P2 D1 a D8, knob
 | R2.4 | **hecho** | 2026-12-04 | `RESULT=` en run-tests (suite/one), init.sh, mutate.py (score/killed/lived/total/timed_out/scope) y stryker-runner (score parseado; killed/lived `?`). 17 tests en `test_recursos_fase2.py`. Agente Sonnet |
 | R2.5 | **hecho** | 2026-12-04 | `tools/harness_state.py` + `harness.sh handoff` (valida enums y artifact, cruza con el `RESULT=` del run: `mismatch` → exit 65; `warning` si `score_raw` < umbral), `docs/handoff.md`, regla en `tdd_craftsman`, `judge` y `mutation_tester` (+ espejos). Agente Sonnet |
 | R2.6 | **hecho** | 2026-12-04 | Gatekeeper del lead: si no llega el informe, `harness.sh handoff-show` antes de `SendMessage`. Agente Sonnet |
-| R2.7 | pendiente: medir sobre 6 sesiones reales con el kit actualizado (necesita el `update-all`) | | |
+| R2.7 | pendiente: medir sobre 6 sesiones reales. `update-all` ya corrido (2026-12-04): 22/22 proyectos en `ee0a085`, 0 fallidas | | |
 | R2.8 | **hecho** | 2026-12-04 | `harness.sh state` (feature activa, sobres, marcas de suite, corridas vivas, último `RESULT` del Stop), en el arranque del lead. La aprobación de escenarios no tiene marca en el arnés: `state` remite a `progress/current.md`. Agente Sonnet |
 | R3.0 | pendiente (feature de `web-artefactos`) | | |
 | R3.1 | **hecho** (v1) | 2026-12-04 | `tools/testdb.py` + `testdb.sh` (`harness-testdb`): up/down/status/acquire/release/exec/who/log/gc, plantilla por hash de migraciones, rol por lease sin CREATEROLE, REVOKE CONNECT entre proyectos y **barrido** de las bases que el código crea por su cuenta, epoch **dentro del cluster** (un `docker restart` sobre tmpfs conserva los labels pero no los datos). 4 tests con Docker real (`test_testdb.py`, ~16 s). Desvío: no hay variante con docker falso; los casos de borde se probaron contra el contenedor real |
