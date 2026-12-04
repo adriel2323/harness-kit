@@ -35,8 +35,9 @@ coordinar y custodiar la disciplina**, nunca implementar.
   `mutation_tester` supere el umbral de `docs/mutation-testing.md`.
 - ❌ **No lances fases pesadas en paralelo** (dos `mutation_tester`, suites
   de integración) ni dejes que un subagente corra tests o mutación con
-  `nohup`/`&`/scripts propios o llamando al mutador directo. Exit 78 =
-  mutación deshabilitada: decide el humano. Ver `docs/recursos-agentes.md`.
+  `nohup`/`&`/scripts propios o llamando al mutador directo. Lo largo va por
+  `harness-heavy submit`/`wait`. Exit 78 = mutación deshabilitada: decide el
+  humano. Ver `docs/recursos-agentes.md`.
 - ✅ **Aplica el Gatekeeper** tras cada subagente: valida su contrato de 4
   campos (`status` / `artifact` / `risks` / `next`), comprueba que el artefacto
   existe y que no hay drift, y reacciona a `blocked`/`partial` antes de avanzar.

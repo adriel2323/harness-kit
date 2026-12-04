@@ -8,6 +8,7 @@
 #   ./install.sh /ruta/a/tu/proyecto --migrate  # migra layout plano (viejo) → consolidado
 #   ./install.sh /ruta/a/tu/proyecto --share-harness  # NO ignora el arnés en git
 #   ./install.sh .                              # instala en el directorio actual
+#   ./install.sh --machine [--uninstall]        # guardia de recursos a nivel usuario (sin TARGET)
 #
 # --update vs --force vs --migrate:
 #   --update reemplaza la MAQUINARIA (docs/ del arnés, tools/, agentes, skills,
@@ -61,16 +62,180 @@ FORCE=0
 SHARE=0   # 0 = local-only (ignora el arnés en git); 1 = compartido (no ignora)
 UPDATE=0  # 1 = modo actualización (refresca maquinaria, preserva estado)
 MIGRATE=0 # 1 = migra layout plano (viejo) → consolidado
+MACHINE=0   # 1 = instala la guardia de recursos a nivel usuario (sin TARGET)
+UNINSTALL=0 # con --machine: la desinstala
 for arg in "$@"; do
   case "$arg" in
     --force) FORCE=1 ;;
     --update) UPDATE=1 ;;
     --migrate) MIGRATE=1 ;;
+    --machine) MACHINE=1 ;;
+    --uninstall) UNINSTALL=1 ;;
     --share-harness) SHARE=1 ;;
     -h|--help) usage; exit 0 ;;
     *) TARGET="$arg" ;;
   esac
 done
+
+# ── Modo máquina: instala la guardia de recursos a nivel usuario ────────
+# No requiere TARGET ni se registra en .harness-installs.
+MACHINE_FILES=( heavy_gate.py heavy.sh hook_heavy.py hook-heavy.sh testdb.py testdb.sh )
+
+# Merge idempotente del hook en un settings.json. modo: add | remove
+machine_settings() {  # modo archivo comando
+  python3 - "$1" "$2" "$3" <<'PY'
+import json, os, shutil, sys
+mode, path, cmd = sys.argv[1:4]
+SUFFIX = "hook-heavy.sh"
+existed = os.path.isfile(path)
+if existed:
+    with open(path, encoding="utf-8") as f:
+        raw = f.read()
+    data = json.loads(raw) if raw.strip() else {}
+    if not isinstance(data, dict):
+        sys.exit("raiz no es un objeto JSON")
+else:
+    if mode == "remove":
+        sys.exit(0)
+    data = {}
+before = json.dumps(data, sort_keys=True)
+
+def is_ours(h):
+    return isinstance(h, dict) and str(h.get("command", "")).endswith(SUFFIX)
+
+hooks = data.get("hooks")
+if mode == "add":
+    if not isinstance(hooks, dict):
+        hooks = data["hooks"] = {}
+    pre = hooks.get("PreToolUse")
+    if not isinstance(pre, list):
+        pre = hooks["PreToolUse"] = []
+    found = False
+    for grp in pre:
+        for h in (grp.get("hooks") or []) if isinstance(grp, dict) else []:
+            if is_ours(h):
+                h["command"] = cmd; h["type"] = "command"; h["timeout"] = 10
+                found = True
+    if not found:
+        pre.append({"matcher": "Bash",
+                    "hooks": [{"type": "command", "command": cmd, "timeout": 10}]})
+else:
+    if not isinstance(hooks, dict) or not isinstance(hooks.get("PreToolUse"), list):
+        sys.exit(0)
+    pre = hooks["PreToolUse"]
+    keep = []
+    for grp in pre:
+        if isinstance(grp, dict) and isinstance(grp.get("hooks"), list):
+            grp["hooks"] = [h for h in grp["hooks"] if not is_ours(h)]
+            if not grp["hooks"]:
+                continue
+        keep.append(grp)
+    if keep:
+        hooks["PreToolUse"] = keep
+    else:
+        del hooks["PreToolUse"]
+    if not hooks:
+        del data["hooks"]
+
+if json.dumps(data, sort_keys=True) == before and existed:
+    sys.exit(0)
+bak = path + ".bak-harness"
+if existed and not os.path.exists(bak):
+    shutil.copy2(path, bak)
+tmp = path + ".tmp-harness"
+with open(tmp, "w", encoding="utf-8") as f:
+    json.dump(data, f, indent=2, ensure_ascii=False)
+    f.write("\n")
+os.replace(tmp, path)
+PY
+}
+
+if [ "$MACHINE" -eq 1 ]; then
+  MDIR="${HARNESS_MACHINE_DIR:-$HOME/.local/share/harness-kit}"
+  BINDIR="$HOME/.local/bin"
+  CONFDIR="${XDG_CONFIG_HOME:-$HOME/.config}/harness-kit"
+  command -v python3 >/dev/null 2>&1 || { fail "Se necesita python3."; exit 1; }
+
+  if [ "$UNINSTALL" -eq 1 ]; then
+    info "Desinstalando la guardia de máquina (HOME=$HOME)"
+    for d in "$HOME"/.claude*; do
+      [ -d "$d" ] || continue
+      if machine_settings remove "$d/settings.json" "$MDIR/hook-heavy.sh"; then
+        ok "hook quitado de $d/settings.json"
+      else
+        warn "no pude editar $d/settings.json (JSON inválido?) — lo dejo intacto"
+      fi
+    done
+    for l in harness-heavy harness-testdb; do
+      if [ -L "$BINDIR/$l" ]; then rm -f "$BINDIR/$l"; ok "symlink borrado: $BINDIR/$l"; fi
+    done
+    # Solo los archivos que copió --machine; rmdir (no rm -rf) para que un
+    # HARNESS_MACHINE_DIR mal puesto nunca borre una carpeta ajena.
+    if [ -d "$MDIR" ]; then
+      for f in heavy_gate.py heavy.sh hook_heavy.py hook-heavy.sh testdb.py testdb.sh; do rm -f "$MDIR/$f"; done
+      rm -rf "$MDIR/__pycache__"
+      if rmdir "$MDIR" 2>/dev/null; then ok "borrado: $MDIR"; else warn "$MDIR no quedó vacío: no se borra (revisalo a mano)"; fi
+    fi
+    echo ""
+    info "NO borré $CONFDIR/machine.conf ni el estado (~/.local/state/harness-kit). Borralos a mano si querés."
+    exit 0
+  fi
+
+  info "Instalando la guardia de máquina en: $MDIR"
+  mkdir -p "$MDIR" "$BINDIR"
+  MDIR="$(cd "$MDIR" && pwd)"
+  for f in "${MACHINE_FILES[@]}"; do
+    if [ -f "$KIT_DIR/tools/$f" ]; then
+      cp "$KIT_DIR/tools/$f" "$MDIR/$f" && chmod +x "$MDIR/$f"
+    else
+      case "$f" in testdb.*) ;; *) warn "no existe en el kit: tools/$f" ;; esac
+    fi
+  done
+  ok "Copiados los scripts a $MDIR"
+  ln -sfn "$MDIR/heavy.sh" "$BINDIR/harness-heavy" && ok "symlink: $BINDIR/harness-heavy"
+  if [ -f "$MDIR/testdb.sh" ]; then
+    ln -sfn "$MDIR/testdb.sh" "$BINDIR/harness-testdb" && ok "symlink: $BINDIR/harness-testdb"
+  fi
+  case ":$PATH:" in *":$BINDIR:"*) ;; *) warn "$BINDIR no está en tu PATH" ;; esac
+
+  for d in "$HOME"/.claude*; do
+    [ -d "$d" ] || continue
+    if machine_settings add "$d/settings.json" "$MDIR/hook-heavy.sh"; then
+      ok "hook PreToolUse(Bash) registrado en $d/settings.json"
+    else
+      warn "no pude editar $d/settings.json (JSON inválido?) — lo dejo intacto"
+    fi
+  done
+
+  if [ -f "$CONFDIR/machine.conf" ]; then
+    warn "ya existe (no lo piso): $CONFDIR/machine.conf"
+  else
+    mkdir -p "$CONFDIR"
+    {
+      echo "# machine.conf — umbrales de la guardia de recursos del arnés."
+      echo "# SOLO acá se leen los umbrales (no desde proyectos ni env). Descomentá para cambiar."
+      python3 - "$MDIR/heavy_gate.py" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("heavy_gate", sys.argv[1])
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+for k, v in m.MACHINE_DEFAULTS.items():
+    print(f"# {k}={v}")
+PY
+    } > "$CONFDIR/machine.conf"
+    ok "creado $CONFDIR/machine.conf (defaults comentados)"
+  fi
+
+  echo ""
+  echo "── Listo (máquina) ──────────────────────────────────────"
+  echo "Opcional, con sudo (NO lo ejecuté): habilitar SysRq para poder matar procesos si la máquina se cuelga:"
+  echo "  echo 'kernel.sysrq=244' | sudo tee /etc/sysctl.d/99-sysrq.conf && sudo sysctl -p /etc/sysctl.d/99-sysrq.conf"
+  echo ""
+  echo "Para apagar la guardia:"
+  echo "  HARNESS_GUARD=off claude            # por sesión"
+  echo "  touch .harness-guard-off            # por carpeta"
+  echo "  ./install.sh --machine --uninstall  # todo"
+  exit 0
+fi
 
 if [ -z "$TARGET" ]; then
   fail "Falta la ruta del proyecto destino."
@@ -204,6 +369,8 @@ KIT_MACHINERY=(
   "tools/guard-mem.sh" "tools/test-map.sh" "tools/stryker-runner.sh"
   "tools/audit.py" "tools/run-auditor.sh" "docs/plan-comite-audit.md"
   "tools/stop-hook.sh" "docs/recursos-agentes.md"
+  "tools/heavy_gate.py" "tools/heavy.sh" "tools/hook_heavy.py" "tools/hook-heavy.sh"
+  "tools/gremlins-runner.sh"
 )
 
 # ── 1a'. ESTADO del usuario → harness-kit/ (se PRESERVA en --update) ────
@@ -432,7 +599,7 @@ fi
 
 # ── 4. Permisos de ejecución ────────────────────────────────────────────
 chmod +x "$KIT_DST/init.sh" 2>/dev/null || true
-for s in run-tests.sh test-affected.sh run-mutation.sh harness-env.sh guard-mem.sh test-map.sh stryker-runner.sh stop-hook.sh; do
+for s in run-tests.sh test-affected.sh run-mutation.sh harness-env.sh guard-mem.sh test-map.sh stryker-runner.sh stop-hook.sh heavy_gate.py heavy.sh hook_heavy.py hook-heavy.sh gremlins-runner.sh; do
   chmod +x "$KIT_DST/tools/$s" 2>/dev/null || true
 done
 

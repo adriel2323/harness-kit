@@ -28,6 +28,8 @@
 set -u
 # shellcheck source=/dev/null
 . "$(dirname "${BASH_SOURCE[0]}")/harness-env.sh" || exit 1
+# Llamado sin turno (directo, no vía run-mutation.sh): se relanza con turno (R1.3).
+harness_heavy_wrap mutation "$HARNESS_KIT_DIR/tools/stryker-runner.sh" "$@"
 
 cd "$HARNESS_PROJECT_ROOT_ABS" || exit 1
 

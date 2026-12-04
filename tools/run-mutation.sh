@@ -36,6 +36,11 @@ case "$_first" in
     exit 78 ;;
 esac
 
+# Turno global (R1.3): la mutación corre sola en la máquina. Si no hay turno en
+# HARNESS_HEAVY_FG_WAIT_MAX (240 s), exit 75 = blocked, no veredicto. Para
+# corridas largas: harness-heavy submit / wait (docs/recursos-agentes.md).
+harness_heavy_wrap mutation "$HARNESS_KIT_DIR/tools/run-mutation.sh" "$@"
+
 cd "$HARNESS_PROJECT_ROOT_ABS" || exit 1
 
 # Mapa declarado módulo→tests (cabecera `covers:`). Si el archivo a mutar ($1)

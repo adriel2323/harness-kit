@@ -108,7 +108,8 @@ next: <recomendación para el lead, o "-">
 Reglas completas y tabla de exit codes: `docs/recursos-agentes.md`. Lo mínimo:
 
 - Lo pesado **solo** por los wrappers (`tools/run-mutation.sh`, `tools/run-tests.sh`, `./init.sh`). Nunca el mutador directo; nunca `nohup`, `&`, `setsid` ni scripts propios.
-- Una corrida por llamada a Bash, que entre en **9 minutos**. Si no entra: menos archivos por llamada; si aun así no entra, `partial` con lo hecho y lo que falta. Nunca esperes en bucle.
+- Lo que entra en ~9 min: llamá al wrapper normal (`bash tools/run-mutation.sh <archivo>`); pide turno solo y espera hasta 240 s. Si no hay turno, sale 75: un reintento y después `blocked`.
+- Lo largo: `harness-heavy submit --class mutation -- bash tools/run-mutation.sh <archivo>` devuelve `RUN=<id>`; después `harness-heavy wait <id> --max 540` hasta que no dé 99. Nunca esperes en bucle ni uses `sleep`.
 - Nunca tags de integración en la mutación (salvo `HARNESS_MUTATION_ALLOW_INTEGRATION=1`). No amplíes la corrida por tu cuenta: pedíselo al lead en `next`.
 - Leé la línea `[harness] RESULT=…`, no el log entero. **Exit 78** = mutación deshabilitada → `blocked`, decide el humano. **Exit 124** (corte por tiempo) → `partial`. **Exit 137** (techo de memoria) → hallazgo, no reintentes igual.
 

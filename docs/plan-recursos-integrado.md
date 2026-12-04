@@ -224,12 +224,12 @@ Todo lo demás de los planes de origen se mantiene: P1 D1 a D8, P2 D1 a D8, knob
 | R0.3 | **hecho** | 2026-12-04 | `run-mutation.sh`: `echo`/`true`/`:`/`off`/`false`/`printf` → 78 + `RESULT=disabled`. Sin commit |
 | R0.4 | **hecho** | 2026-12-04 | `docs/recursos-agentes.md` + sección «Recursos de la máquina» en lead, `tdd_craftsman`, `judge`, `mutation_tester` (y espejos opencode) + `CLAUDE.md`/`AGENTS.md`; el `mutation_tester` le pide al lead escalar la red. Sin commit |
 | R0.5 | pendiente: el usuario corre el `sudo` (hoy `kernel.sysrq=176`) | | |
-| R1.1 | pendiente | | |
-| R1.2 | pendiente | | |
-| R1.3 | pendiente | | |
-| R1.4 | pendiente | | |
-| R1.5 | pendiente | | |
-| R1.6 | pendiente | | |
+| R1.1 | **hecho** | 2026-12-04 | `tools/heavy_gate.py` + `heavy.sh`: run/submit/wait/status/reap/sample, turno con capacidad, reentrada; 22 tests (`test_heavy_gate.py`). `resume` queda para R2.3 |
+| R1.2 | **hecho** | 2026-12-04 | Aborto de emergencia (1G / 60%, solo de `machine.conf`), TERM + KILL al grupo, limpieza de contenedores `harness.run=<id>` |
+| R1.3 | **hecho** | 2026-12-04 | `harness_heavy_wrap` en `harness-env.sh`; run-mutation (después del 78), run-tests sin `--one`, stryker/gremlins-runner; init.sh 75 + `.suite-pendiente`; stop-hook espera 60 s y no falla; raíz del worktree desde el cwd. Bug encontrado por los tests: bucle con `HARNESS_GUARD=off` (corregido). 9 tests (`test_recursos_fase1.py`) |
+| R1.4 | **hecho** | 2026-12-04 | `tools/gremlins-runner.sh` (base `1609e0`, jaula → guard-mem, exit 64 con tags pesados, línea `RESULT=`), `profiles/go.sh`; 10 tests. Agente Sonnet |
+| R1.5 | **hecho** | 2026-12-04 | `tools/hook_heavy.py` + `hook-heavy.sh`: falla abierto, ~22 ms, 39+ casos (`test_hook_heavy.py`). Agente Sonnet |
+| R1.6 | **hecho** | 2026-12-04 | `install.sh --machine` / `--uninstall` (merge sin pisar, backup, idempotente; uninstall borra solo archivos conocidos), `update-all.sh` refresca; 3 tests con HOME temporal. Agente Sonnet |
 | R1.7 | pendiente | | |
 | R2.1 | pendiente | | |
 | R2.2 | pendiente | | |

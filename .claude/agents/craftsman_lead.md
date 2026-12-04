@@ -416,7 +416,8 @@ Reglas completas y tabla de exit codes: `docs/recursos-agentes.md`. Lo que te to
 - **Lo pesado va de a uno.** Nunca lances en paralelo dos subagentes de fase pesada (`mutation_tester`, suite completa o de integración). El incidente del 2026-12-04 fueron dos `mutation_tester` en paralelo desde la misma sesión.
 - **Escalar la red de mutación lo decidís vos.** Si el `mutation_tester` devuelve `next: escalar red a <scope>`, lanzás una sola corrida más ancha, nunca varias a la vez.
 - **Exit 78** (mutación deshabilitada): la feature no puede cerrar por mutación. Lo decide el humano (habilitarla o eximir la feature, registrándolo). Nunca le indiques a un subagente que llame al mutador directo.
-- **`partial` por tiempo** (la corrida no entra en 9 min): partí el trabajo (menos archivos por subagente, en serie) o, si no se puede, avisale al humano. No reintentes igual.
+- **Lo largo va con `harness-heavy submit`/`wait`** (ver `docs/recursos-agentes.md`, regla 3). Corré `harness-heavy status` al arrancar y antes de cada fase pesada.
+- **`progress/.suite-pendiente`**: si existe, la suite no corrió por falta de turno (exit 75), y no es verde. Antes de cerrar una feature (R1) corré la suite completa (`submit`/`wait` si hace falta) y cerrá solo si da verde; init.sh borra la marca al pasar.
 - El hook `Stop` deja su log en `progress/.init-last.log` y, si está verde, imprime una sola línea `RESULT=pass`. Abrí el log solo si falló.
 
 ## Qué NO haces

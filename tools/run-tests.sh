@@ -33,6 +33,10 @@ case "$CMD" in
   TODO*|"") echo "[harness] HARNESS_TEST_CMD sin definir" >&2; exit 1 ;;
 esac
 
+# Turno global (R1.3): la suite completa pide turno (clase suite: pueden convivir
+# dos; una mutación excluye todo). --one NO pide turno: es el loop de TDD.
+[ "${1:-}" = "--one" ] || harness_heavy_wrap suite "$HARNESS_KIT_DIR/tools/run-tests.sh" "$@"
+
 cd "$HARNESS_PROJECT_ROOT_ABS" || exit 1
 
 # Techo de memoria: el comando de tests corre dentro de tools/guard-mem.sh, que

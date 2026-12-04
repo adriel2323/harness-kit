@@ -186,8 +186,19 @@ if [ "$FAST" = "1" ] && [ -n "${HARNESS_FEAT_SCOPE:-}" ]; then
 elif [ "$FAST" = "1" ]; then
   warn "--fast sin HARNESS_FEAT_SCOPE: paso de tests omitido (verificación intermedia)"
 else
-  if bash "$HERE/tools/run-tests.sh" 2>&1; then
+  # Exit 75 = la suite NO corrió porque no hubo turno (máquina ocupada con una
+  # mutación u otras suites). NO es verde: se deja la marca
+  # progress/.suite-pendiente y el lead la resuelve antes de cerrar una feature.
+  bash "$HERE/tools/run-tests.sh" 2>&1
+  _rc=$?
+  if [ "$_rc" -eq 0 ]; then
     ok "Todos los tests pasan"
+    rm -f "$HERE/progress/.suite-pendiente"
+  elif [ "$_rc" -eq 75 ]; then
+    warn "Suite NO corrida: máquina ocupada (esto NO es verde). Marca: progress/.suite-pendiente"
+    mkdir -p "$HERE/progress"
+    printf '%s\tsin turno para la suite (exit 75)\n' "$(date -Iseconds)" > "$HERE/progress/.suite-pendiente"
+    SUITE_PENDING=1
   else
     fail "Hay tests rotos (o el comando de tests falló)"
     EXIT_CODE=1
@@ -200,5 +211,9 @@ if [ $EXIT_CODE -eq 0 ]; then
   ok "Entorno listo. Puedes empezar a trabajar."
 else
   fail "Entorno NO está listo. Resuelve los errores antes de avanzar."
+fi
+if [ "$EXIT_CODE" -eq 0 ] && [ "${SUITE_PENDING:-0}" = 1 ]; then
+  warn "Todo lo demás OK, pero la suite quedó pendiente: exit 75 (no es verde ni rojo)."
+  exit 75
 fi
 exit $EXIT_CODE

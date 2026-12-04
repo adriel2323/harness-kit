@@ -38,7 +38,20 @@ for arg in "$@"; do
   esac
 done
 
+# Instalación de máquina (install.sh --machine): refrescar su copia.
+refresh_machine() {
+  [ "$MODE" = "update" ] || [ "$MODE" = "dry-run" ] || return 0
+  [ -f "$HOME/.local/share/harness-kit/heavy_gate.py" ] || return 0
+  if [ "$MODE" = "dry-run" ]; then
+    info "actualizaría la instalación de máquina (install.sh --machine)"
+  else
+    info "── Refrescando instalación de máquina"
+    bash "$INSTALL" --machine || fail "falló install.sh --machine"
+  fi
+}
+
 if [ ! -f "$REGISTRY" ] || [ ! -s "$REGISTRY" ]; then
+  refresh_machine
   info "No hay instalaciones registradas todavía ($(basename "$REGISTRY") vacío o ausente)."
   echo "   Instala en algún proyecto con: ./install.sh /ruta/a/tu/proyecto"
   exit 0
@@ -157,6 +170,8 @@ while IFS=$'\t' read -r path ver ts; do
     [ -n "$_mk" ] && NEEDS_CONFIG="$NEEDS_CONFIG$path\t$_mk\n"
   else fail "falló la actualización de: $path"; failed=$((failed+1)); fi
 done < "$REGISTRY"
+
+refresh_machine
 
 echo ""
 echo "── Resumen ──────────────────────────────────────────────"

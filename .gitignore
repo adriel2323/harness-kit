@@ -34,3 +34,5 @@ iteraciones/*.local.md
 
 # Log del hook Stop, uno por worktree (tools/stop-hook.sh)
 progress/.init-last.log
+# Marca de suite no corrida por falta de turno (init.sh, exit 75)
+progress/.suite-pendiente

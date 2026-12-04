@@ -24,10 +24,21 @@ mkdir -p "$LOG_DIR" 2>/dev/null || LOG_DIR="${XDG_RUNTIME_DIR:-/tmp}"
 LOG="$LOG_DIR/.init-last.log"
 TAIL_N="${HARNESS_STOP_TAIL:-15}"
 
+# Turno para la suite: al cerrar una respuesta se espera poco (P1-D3: avisar y
+# seguir). Si no hay turno, init.sh sale 75 y deja progress/.suite-pendiente.
+export HARNESS_HEAVY_FG_WAIT_MAX="${HARNESS_STOP_SUITE_WAIT_MAX:-60}"
+
 start=$(date +%s)
 "$KIT/init.sh" > "$LOG" 2>&1
 rc=$?
 dur=$(( $(date +%s) - start ))
+
+if [ "$rc" -eq 75 ]; then
+  echo "[harness] RESULT=blocked exit=75 class=stop dur=${dur}s log=$LOG"
+  echo "[harness] Suite NO corrida: máquina ocupada (esto NO es verde). Quedó progress/.suite-pendiente;"
+  echo "[harness] el lead corre la suite antes de cerrar la feature. Turno: harness-heavy status"
+  exit 0
+fi
 
 if [ "$rc" -eq 0 ]; then
   echo "[harness] RESULT=pass exit=0 class=stop dur=${dur}s log=$LOG"
