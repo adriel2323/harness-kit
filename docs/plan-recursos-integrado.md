@@ -244,7 +244,7 @@ Todo lo demás de los planes de origen se mantiene: P1 D1 a D8, P2 D1 a D8, knob
 | R3.2 | pendiente (feature de `web-artefactos`) | | |
 | R3.3 | pendiente | | |
 | R4.1 | pendiente (feature de `mcp-datos`) | | |
-| R5.1 | pendiente | | |
+| R5.1 | **en curso** | 2026-12-04 | timer de usuario `harness-sample.timer` (cada 5 min, `harness-heavy sample --log` → `~/.local/state/harness-kit/heavy/samples.jsonl`). Quitar: `systemctl --user disable --now harness-sample.timer`. Revisar el 2026-12-11 para R5.2/R5.3 |
 | R5.2 | pendiente (con datos) | | |
 | R5.3 | pendiente (con datos) | | |
 | R5.4 | condicional | | |
