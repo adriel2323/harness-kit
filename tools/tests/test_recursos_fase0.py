@@ -35,8 +35,19 @@ class KitTemporal(unittest.TestCase):
         shutil.copytree(KIT, self.kit, ignore=IGNORAR)
         (self.kit / "progress").mkdir(exist_ok=True)
         (self.kit / "progress" / ".init-last.log").unlink(missing_ok=True)
+        # Turno aislado: los wrappers ahora pasan por heavy_gate (Fase 1) y
+        # no deben tocar el estado ni los locks reales de la máquina.
+        root = Path(self._tmp.name)
+        self._env_prev = {k: os.environ.get(k) for k in ("HARNESS_HEAVY_STATE", "HARNESS_HEAVY_LOCK_DIR", "XDG_CONFIG_HOME")}
+        os.environ.update(HARNESS_HEAVY_STATE=str(root / "state"), HARNESS_HEAVY_LOCK_DIR=str(root / "locks"),
+                          XDG_CONFIG_HOME=str(root / "conf"))
 
     def tearDown(self):
+        for k, v in self._env_prev.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
         self._tmp.cleanup()
 
     def config(self, **vars_):
