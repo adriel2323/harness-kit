@@ -190,6 +190,9 @@ avisa. Manda el del config: el exit code sale de ahí.
 
 ### Tres cosas que muerden al configurarlo
 
+> Medir con solo las pruebas unitarias del módulo puro evita la 2 y alivia la 3:
+> ver «Medir con las pruebas unitarias del módulo puro», más abajo.
+
 **1. Resolución de plugins con pnpm.** El default de Stryker es el glob
 `['@stryker-mutator/*']`, que con el layout de symlinks de pnpm no resuelve. El
 error es engañoso — *"Cannot find TestRunner plugin, no TestRunner plugins were
@@ -215,6 +218,75 @@ tap: { nodeArgs: ['--test-reporter=tap', '--test-force-exit', '-r', '{{hookFile}
 exactamente el patrón que puede tumbar la distro (ver la sección de techos, más
 abajo). El kit lo baja a 2 vía `HARNESS_MUTATION_CONCURRENCY`. La mutación es
 trabajo de fondo: que tarde más es preferible a competir con tu sesión.
+
+## Medir con las pruebas unitarias del módulo puro
+
+Es el **default del arnés desde 2026-12-04** (decisión P2-D6/E2). Habilitar
+pruebas de integración en la mutación es una decisión **por proyecto y con
+medición**, no un valor por omisión.
+
+**Por qué.** Stryker corre en el dry run **toda** la suite con cobertura
+`perTest`, y cada mutante cubierto por una prueba de integración paga el
+arranque de Postgres. En `hacienda` (NestJS + Vitest + Testcontainers, feature
+`agrupacion`, 22/10/2026) eso volvió la mutación el cuello de botella:
+
+| Corrida | Pruebas / dry run | Mutantes | Duración |
+|---|---|---|---|
+| F7, suite completa | 1728 en 8 min 23 s | 568 | ≈ 1 h |
+| F8, suite completa | 1926 en 17 min 30 s | 152 | ≈ 45 min (abortó por timeout) |
+| F9, suite completa | 2239 en 24 min 44 s | 599 | 35 % en 2 h 21 min; se detuvo |
+| **F9, solo unitarias** | **855 en 6 s** | 599 | **2 min 7 s**, score 98,66 % |
+
+**Por qué no rebaja la exigencia.** Lo que se muta ya está acotado a lógica pura
+(`*.reglas.*`, `domain/`, `core/`, sin I/O), y un módulo puro se prueba completo
+en memoria: no hay nada que solo la integración pueda observar. Si un mutante
+solo lo mataba una prueba de integración, la regla no tenía prueba propia, y
+ahora sobrevive y aparece como hueco, que es lo que el gate tiene que mostrar.
+Además desaparece el score inflado por timeouts bajo carga (mordida 2) y se
+alivia la concurrencia (mordida 3). En `hacienda`, los sobrevivientes de
+`estado.reglas.ts` fueron los mismos con suite completa y con solo unitarias.
+Las garantías de integración (SQL, transacciones, concurrencia) siguen en la
+suite completa (`init.sh`, hook `Stop`) y en el judge: eso no cambia.
+
+**Cuándo NO aplicarlo.**
+
+- Se mutan módulos **con I/O** (repositorios, servicios, controladores): ahí
+  mata el mutante la prueba de integración. Incluila (con medición y
+  `HARNESS_MUTATION_ALLOW_INTEGRATION=1` donde corresponda) o usá un config
+  aparte por módulo (`--config`).
+- El proyecto no separa la lógica pura en archivos propios: no hay qué seleccionar.
+- Un archivo puro se prueba solo indirectamente (por la prueba del componente):
+  sus mutantes saldrán `NoCoverage`. Es correcto, pero leelo antes del score.
+  Un `NoCoverage` en un archivo puro es «falta la prueba unitaria», no un equivalente.
+
+**Regla que lo hace válido:** cada módulo puro tiene su prueba unitaria propia
+(`*.reglas.ts` ↔ `*.reglas.test.ts`).
+
+**Recetas por stack.** El knob `HARNESS_MUTATION_TEST_GLOB` (vacío = suite
+completa, comportamiento previo) documenta el selector; el mecanismo es del stack:
+
+- **Vitest:** un `vitest.mutacion.config.ts` aparte que hace `extends` de cada
+  proyecto y pisa solo `include`, y `vitest: { configFile: "vitest.mutacion.config.ts", related: false }`
+  en Stryker. Verificá qué toma, sin correr nada pesado:
+  `vitest list --config vitest.mutacion.config.ts --filesOnly` (en `hacienda`,
+  35 archivos, ninguno de integración). Guardá el conteo.
+- **Jest:** `jest: { config: { testMatch: ["**/*.reglas.test.ts"] } }` en Stryker.
+- **pytest:** sin archivo nuevo, por `HARNESS_MUTATION_TEST_CMD`:
+  `pytest -x -q -m 'not integration' {scope}` o `pytest -x -q tests/unit`.
+- **Go:** con build tags. `tools/gremlins-runner.sh` lo aplica: rechaza tags
+  pesados (`HARNESS_MUTATION_HEAVY_TAGS`) con **exit 64** salvo
+  `HARNESS_MUTATION_ALLOW_INTEGRATION=1` (que además baja a workers=1 y `-p=1`).
+- **Rust y otros:** genérico. Acotá el comando de la herramienta a las pruebas
+  unitarias (`cargo mutants -- --lib`, perfil de PIT, etc.) y dejalo en
+  `HARNESS_MUTATION_TEST_CMD` / `HARNESS_MUTATION_TEST_GLOB`.
+
+**Complementos opcionales:** sin Docker en la mutación, `concurrency` puede subir
+de 1 a `cpus/2`; `dryRunTimeoutMinutes` vuelve a ser irrelevante; y
+`--incremental` de Stryker sirve para rondas de corrección sobre la misma feature.
+
+El `mutation_tester` declara en cada veredicto el **Conjunto de pruebas** usado
+(`unit | integration | suite`) y, si el dry run con selector tarda más de unos
+minutos, avisa: algo pesado se coló.
 
 ## El scope: solo las líneas de la feature (automático)
 

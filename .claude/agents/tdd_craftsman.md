@@ -136,6 +136,7 @@ Reglas completas y tabla de exit codes: `docs/recursos-agentes.md`. Lo mínimo:
 - Lo largo: `harness-heavy submit --class mutation -- bash tools/run-mutation.sh <archivo>` devuelve `RUN=<id>`; después `harness-heavy wait <id> --max 540` hasta que no dé 99. Nunca esperes en bucle ni uses `sleep`.
 - Nunca tags de integración en la mutación (salvo `HARNESS_MUTATION_ALLOW_INTEGRATION=1`). No amplíes la corrida por tu cuenta: pedíselo al lead en `next`.
 - Leé la línea `[harness] RESULT=…`, no el log entero. **Exit 78** = mutación deshabilitada → `blocked`, decide el humano. **Exit 124** (corte por tiempo) → `partial`. **Exit 137** (techo de memoria) → hallazgo, no reintentes igual.
+- **Antes de tu informe, dejá el sobre:** `bash <kit>/tools/harness.sh handoff --fase tdd --feature <name> --status … --exit … --next-action … [--run <id>] [--artifact …]` (formato y valores en `docs/handoff.md`). La prosa sigue siendo obligatoria; el sobre es el índice que el lead valida contra el disco.
 
 ## Reglas duras
 

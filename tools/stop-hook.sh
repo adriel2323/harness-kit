@@ -41,7 +41,9 @@ if [ "$rc" -eq 75 ]; then
 fi
 
 if [ "$rc" -eq 0 ]; then
-  echo "[harness] RESULT=pass exit=0 class=stop dur=${dur}s log=$LOG"
+  # cached=1: init.sh no corrió la suite porque el árbol no cambió (R2.1).
+  cached=""; grep -qF 'Suite ya verde para este estado' "$LOG" && cached=" cached=1"
+  echo "[harness] RESULT=pass exit=0 class=stop dur=${dur}s${cached} log=$LOG"
   exit 0
 fi
 

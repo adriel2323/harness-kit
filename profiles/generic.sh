@@ -14,3 +14,6 @@ HARNESS_MUTATION_THRESHOLD="100"
 HARNESS_BUILD_CMD=""
 HARNESS_LINT_CMD=""
 HARNESS_RUNTIME_CHECK="TODO: comando barato que prueba el toolchain (p. ej. 'java -version')"
+# Mutacion solo con pruebas unitarias (default del arnes; docs/mutation-testing.md):
+# selector de pruebas con el que se mide la mutacion. Vacio = suite completa.
+HARNESS_MUTATION_TEST_GLOB=""   # p. ej. "src/**/*.reglas.test.ts"

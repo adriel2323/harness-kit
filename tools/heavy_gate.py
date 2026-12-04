@@ -11,7 +11,10 @@ llamada a Bash. Este módulo es ese camino. Plan: docs/plan-recursos-integrado.m
 Comandos (vía tools/heavy.sh o `harness-heavy`):
 
   run    --class mutation|suite [--wait-max S] -- CMD…   turno + corrida en primer plano
-  submit --class mutation|suite [--label T]    -- CMD…   igual, desacoplado; vuelve al instante
+  submit --class mutation|suite [--label T] [--each I…] -- CMD…
+                                                          igual, desacoplado; vuelve al instante.
+                                                          --each: lote, CMD por ítem bajo un solo turno
+  resume ID [--include-failed]                            relanza los ítems sin veredicto de un lote
   wait   ID [--max S]                                     espera (<= 570 s) y da el estado
   status [--json]                                         quién corre, quién espera, recientes
   reap   [--testcontainers]                               limpia corridas muertas y contenedores
@@ -313,25 +316,34 @@ def _is_testdb(cid: str) -> bool:
         return False
 
 
+def item_cmd(template: list[str], item: str) -> list[str]:
+    """Comando de un ítem del lote: reemplaza `{}` en los argumentos; si no hay
+    `{}`, el ítem va al final."""
+    if any("{}" in t for t in template):
+        return [t.replace("{}", item) for t in template]
+    return [*template, item]
+
+
 def execute(rec: dict, fds: list[int], stdout=None) -> int:
-    """Corre rec['cmd'] con el turno tomado, vigilando la emergencia."""
+    """Corre rec['cmd'] (o cada ítem de rec['items']) con el turno tomado,
+    vigilando la emergencia. Un lote usa el MISMO turno para todos los ítems:
+    nadie se mete entre archivo y archivo (lección de mcp-datos, que cedía el
+    turno entre archivos a mano)."""
     conf = machine_conf()
     interval = float(conf["HARNESS_WATCH_INTERVAL"])
     grace = float(conf["HARNESS_WATCH_KILL_GRACE"])
     env = dict(os.environ, HARNESS_HEAVY_RUN_ID=rec["id"], HARNESS_HEAVY_CLASS=rec["class"])
     t0 = time.monotonic()
-    p = subprocess.Popen(rec["cmd"], cwd=rec["cwd"], env=env, pass_fds=fds,
-                         start_new_session=True, stdout=stdout,
-                         stderr=subprocess.STDOUT if stdout else None)
-    rec.update(state="running", pid=p.pid, pid_start=proc_starttime(p.pid), started=now_iso())
-    save(rec)
-
+    current: dict = {}
     reason: list[str] = []
 
     def stop(why: str) -> None:
         if reason:
             return
         reason.append(why)
+        p = current.get("p")
+        if p is None:
+            return
         try:
             os.killpg(p.pid, signal.SIGTERM)
         except ProcessLookupError:
@@ -350,19 +362,50 @@ def execute(rec: dict, fds: list[int], stdout=None) -> int:
     for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         signal.signal(s, on_signal)
 
-    while True:
-        try:
-            rc = p.wait(timeout=interval)
-            break
-        except subprocess.TimeoutExpired:
-            why = emergency(conf)
-            if why:
-                stop(why)
-    # Matar lo que haya quedado del grupo (nietos huérfanos).
-    try:
-        os.killpg(p.pid, signal.SIGKILL)
-    except (ProcessLookupError, PermissionError):
-        pass
+    def run_one(cmd: list[str]) -> int:
+        if stdout is not None:
+            stdout.flush()
+        p = subprocess.Popen(cmd, cwd=rec["cwd"], env=env, pass_fds=fds,
+                             start_new_session=True, stdout=stdout,
+                             stderr=subprocess.STDOUT if stdout else None)
+        current["p"] = p
+        rec.update(state="running", pid=p.pid, pid_start=proc_starttime(p.pid))
+        rec.setdefault("started", now_iso())
+        save(rec)
+        while True:
+            try:
+                rc = p.wait(timeout=interval)
+                break
+            except subprocess.TimeoutExpired:
+                why = emergency(conf)
+                if why:
+                    stop(why)
+        try:  # nietos huérfanos del grupo
+            os.killpg(p.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+        return rc if rc >= 0 else 128 - rc
+
+    items = rec.get("items")
+    if items is None:
+        rc = run_one(rec["cmd"])
+    else:
+        rc = 0
+        log_path = rec.get("log")
+        for it in items:
+            if it.get("exit") is not None or reason:
+                continue
+            ti = time.monotonic()
+            print(f"[harness-heavy] ITEM {it['item']} …", flush=True)
+            pos = os.path.getsize(log_path) if log_path and os.path.exists(log_path) else 0
+            irc = run_one(item_cmd(rec["cmd"], it["item"]))
+            if reason:
+                it.update(state="blocked", reason=reason[0])
+                break
+            it.update(exit=irc, dur=round(time.monotonic() - ti), result=last_result_line(log_path, since=pos))
+            save(rec)
+            if irc != 0 and rc == 0:
+                rc = irc
     release(fds)
     removed = reap_docker(rec["id"])
     dur = round(time.monotonic() - t0)
@@ -370,12 +413,24 @@ def execute(rec: dict, fds: list[int], stdout=None) -> int:
         rec.update(state="blocked", exit=EX_BLOCKED, reason=reason[0])
         rc = EX_BLOCKED
     else:
-        rc = rc if rc >= 0 else 128 - rc
         rec.update(state="done", exit=rc)
     rec.update(ended=now_iso(), dur=dur, containers_removed=removed)
     save(rec)
     log_event("end", run=rec["id"], cls=rec["class"], exit=rc, reason=rec.get("reason"), dur=dur)
     return rc
+
+
+def items_summary(rec: dict) -> list[str]:
+    """Resumen compacto de un lote: una línea de conteos + una por ítem no verde."""
+    items = rec.get("items") or []
+    ok = [i for i in items if i.get("exit") == 0]
+    bad = [i for i in items if i.get("exit") not in (None, 0)]
+    pend = [i for i in items if i.get("exit") is None]
+    out = [f"ITEMS total={len(items)} ok={len(ok)} fail={len(bad)} pending={len(pend)}"
+           + (f" (reanudar: harness-heavy resume {rec['id']})" if pend else "")]
+    for i in bad:
+        out.append(f"  FAIL {i['item']} exit={i['exit']} {i.get('result') or ''}".rstrip())
+    return out
 
 
 def blocked_msg(rec: dict, waited: float) -> None:
@@ -444,6 +499,8 @@ def cmd_submit(a) -> int:
     if off:
         bypass(a.cmd, off)
     rec = new_record(a.cls, a.cmd, a.label)
+    if a.each:
+        rec["items"] = [{"item": i} for i in a.each]
     rec["wait_max"] = a.wait_max if a.wait_max is not None else (
         env_int("HARNESS_MUTATION_WAIT_MAX", 1800) if a.cls == "mutation" else env_int("HARNESS_SUITE_WAIT_MAX", 600))
     log = run_dir(rec["id"]) / "log"
@@ -479,13 +536,14 @@ def cmd_worker(a) -> int:
     return rc
 
 
-def last_result_line(log: str | None) -> str | None:
+def last_result_line(log: str | None, since: int = 0) -> str | None:
+    """Última línea `[harness] RESULT=` del log (a partir del byte `since`)."""
     if not log:
         return None
     try:
         with open(log, "rb") as fh:
             fh.seek(0, os.SEEK_END)
-            fh.seek(max(0, fh.tell() - 65536))
+            fh.seek(max(since, fh.tell() - 65536))
             lines = fh.read().decode(errors="replace").splitlines()
     except OSError:
         return None
@@ -521,14 +579,39 @@ def cmd_wait(a) -> int:
     if st in TERMINAL:
         rc = rec.get("exit", EX_BLOCKED)
         print(f"RUN={a.id} state={st} exit={rc} dur={rec.get('dur', '?')}s log={rec.get('log')}")
-        res = last_result_line(rec.get("log"))
-        if res:
-            print(res)
-        elif st != "done":
-            print(f"[harness] RESULT=blocked exit={EX_BLOCKED} class={rec['class']} run={a.id} reason={rec.get('reason')}")
+        if rec.get("items") is not None:
+            for line in items_summary(rec):
+                print(line)
+        else:
+            res = last_result_line(rec.get("log"))
+            if res:
+                print(res)
+            elif st != "done":
+                print(f"[harness] RESULT=blocked exit={EX_BLOCKED} class={rec['class']} run={a.id} reason={rec.get('reason')}")
         return rc if st == "done" else EX_BLOCKED
     print(f"RUN={a.id} state={st} exit={EX_RUNNING} waited={waited}s log={rec.get('log')}")
     return EX_RUNNING
+
+
+def cmd_resume(a) -> int:
+    """Relanza un lote con los ítems sin veredicto (y, con --include-failed,
+    también los que fallaron). Es un run nuevo: el viejo queda como registro."""
+    old = load(a.id)
+    if old is None or old.get("items") is None:
+        print(f"[harness-heavy] {a.id}: no existe o no es un lote (submit --each)", file=sys.stderr)
+        return EX_USAGE
+    if old.get("state") not in TERMINAL:
+        print(f"[harness-heavy] {a.id} sigue {old.get('state')}: esperá con wait", file=sys.stderr)
+        return EX_USAGE
+    keep = [i["item"] for i in old["items"]
+            if i.get("exit") is None or (a.include_failed and i.get("exit") != 0)]
+    if not keep:
+        print(f"[harness-heavy] {a.id}: no quedan ítems pendientes")
+        return 0
+    os.chdir(old["cwd"])
+    ns = argparse.Namespace(cls=old["class"], cmd=old["cmd"], label=f"resume de {a.id}",
+                            wait_max=None, each=keep)
+    return cmd_submit(ns)
 
 
 def all_runs() -> list[dict]:
@@ -623,10 +706,16 @@ def main(argv: list[str]) -> int:
         p.add_argument("--class", dest="cls", choices=("mutation", "suite"), required=True)
         p.add_argument("--label")
         p.add_argument("--wait-max", type=float)
+        if name == "submit":
+            p.add_argument("--each", nargs="+", metavar="ITEM",
+                           help="lote: corre CMD una vez por ítem ({} = el ítem; si no, va al final)")
         p.add_argument("cmd", nargs=argparse.REMAINDER)
     p = sub.add_parser("wait")
     p.add_argument("id")
     p.add_argument("--max", type=float, default=540)
+    p = sub.add_parser("resume")
+    p.add_argument("id")
+    p.add_argument("--include-failed", action="store_true")
     p = sub.add_parser("status")
     p.add_argument("--json", action="store_true")
     p.add_argument("--recent", type=int, default=5)
@@ -638,13 +727,15 @@ def main(argv: list[str]) -> int:
     p.add_argument("id")
     a = ap.parse_args(argv)
     if a.op in ("run", "submit"):
+        a.each = getattr(a, "each", None)
         if a.cmd and a.cmd[0] == "--":
             a.cmd = a.cmd[1:]
         if not a.cmd:
             print("[harness-heavy] falta el comando después de --", file=sys.stderr)
             return EX_USAGE
     return {"run": cmd_run, "submit": cmd_submit, "wait": cmd_wait, "status": cmd_status,
-            "reap": cmd_reap, "sample": cmd_sample, "_worker": cmd_worker}[a.op](a)
+            "reap": cmd_reap, "sample": cmd_sample, "resume": cmd_resume,
+            "_worker": cmd_worker}[a.op](a)
 
 
 if __name__ == "__main__":

@@ -26,6 +26,10 @@ La prueba de mutación introduce defectos a propósito y comprueba que
    `HARNESS_MUTATION_THRESHOLD`) y `docs/mutation-testing.md` (reglas).
 2. Identifica los archivos de código tocados por la feature en curso
    (mira `progress/tdd_<name>.md`).
+   **Conjunto de pruebas:** si la config de mutación incluye pruebas de
+   integración y no está `HARNESS_MUTATION_ALLOW_INTEGRATION=1`, es
+   `status: blocked`: no la corras, pedile la habilitación al lead (es una
+   decisión por proyecto, con medición).
 3. Antes de cada corrida, asegura que `HARNESS_FEAT_SCOPE` esté poblado con
    los test files de la feat en curso (modo simple: scope de feat completo).
    Si está vacío, la mutación corre la suite completa por mutante (lento
@@ -80,6 +84,7 @@ Bloque en `progress/mutation_<name>.md`:
 
 **Veredicto:** PASS | FAIL
 **Score:** killed/total = N% (umbral: M%)
+**Conjunto de pruebas:** unit | integration | suite (cómo se seleccionó: glob, config o comando)
 
 ## Mutantes sobrevivientes (si los hay)
 - <archivo>:42  `len(items)` → `len(items) - 1`
@@ -112,6 +117,7 @@ Reglas completas y tabla de exit codes: `docs/recursos-agentes.md`. Lo mínimo:
 - Lo largo: `harness-heavy submit --class mutation -- bash tools/run-mutation.sh <archivo>` devuelve `RUN=<id>`; después `harness-heavy wait <id> --max 540` hasta que no dé 99. Nunca esperes en bucle ni uses `sleep`.
 - Nunca tags de integración en la mutación (salvo `HARNESS_MUTATION_ALLOW_INTEGRATION=1`). No amplíes la corrida por tu cuenta: pedíselo al lead en `next`.
 - Leé la línea `[harness] RESULT=…`, no el log entero. **Exit 78** = mutación deshabilitada → `blocked`, decide el humano. **Exit 124** (corte por tiempo) → `partial`. **Exit 137** (techo de memoria) → hallazgo, no reintentes igual.
+- **Antes de tu informe, dejá el sobre:** `bash <kit>/tools/harness.sh handoff --fase mutation --feature <name> --status … --exit … --next-action … [--run <id>] [--artifact …]` (formato y valores en `docs/handoff.md`). La prosa sigue siendo obligatoria; el sobre es el índice que el lead valida contra el disco.
 
 ## Reglas duras
 

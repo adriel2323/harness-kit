@@ -299,6 +299,59 @@ class StatusTest(GateCase):
         self.assertEqual(j["recent"][0]["state"], "done")
 
 
+class LoteTest(GateCase):
+    """R2.3: submit --each corre un lote bajo un solo turno; resume sigue lo pendiente."""
+
+    SCRIPT = ('echo "[harness] RESULT=$( [ "$1" = b ] && echo fail || echo pass) exit=0 item=$1"; '
+              '[ "$1" = b ] && exit 1; exit 0')
+
+    def lote(self, *items, script=None):
+        r = self.gate("submit", "--class", "mutation", "--each", *items, "--",
+                      "bash", "-c", script or self.SCRIPT, "_", "{}")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return re.search(r"RUN=(\w+)", r.stdout).group(1)
+
+    def test_lote_resumen_compacto_y_exit_del_primer_fallo(self):
+        rid = self.lote("a", "b", "c")
+        r = self.gate("wait", rid, "--max", "10")
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("ITEMS total=3 ok=2 fail=1 pending=0", r.stdout)
+        self.assertIn("FAIL b exit=1 [harness] RESULT=fail", r.stdout)
+        self.assertNotIn("item=a", r.stdout, "los ítems verdes no se listan")
+        items = self.status_of(rid)["items"]
+        self.assertEqual([i["exit"] for i in items], [0, 1, 0])
+        self.assertIn("item=c", items[2]["result"])
+
+    def test_item_sin_result_no_hereda_el_del_anterior(self):
+        rid = self.lote("a", "z", script='[ "$1" = a ] && echo "[harness] RESULT=pass exit=0"; exit 0')
+        self.gate("wait", rid, "--max", "10")
+        items = self.status_of(rid)["items"]
+        self.assertIsNone(items[1].get("result"))
+
+    def test_resume_corre_solo_lo_pendiente(self):
+        rid = self.lote("x1", "x2", "x3", script='sleep 0.6; echo "[harness] RESULT=pass exit=0 item=$1"')
+        st = self.until(lambda: (lambda s: s if any(i.get("exit") == 0 for i in s.get("items", [])) else None)(
+            self.status_of(rid)))
+        os.kill(st["worker_pid"], signal.SIGKILL)
+        self.kill_group(self.status_of(rid)["pid"])
+        r = self.gate("wait", rid, "--max", "5")
+        self.assertEqual(r.returncode, 75)
+        self.assertIn("reanudar: harness-heavy resume", r.stdout)
+        r = self.gate("resume", rid)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        nuevo = re.search(r"RUN=(\w+)", r.stdout).group(1)
+        r = self.gate("wait", nuevo, "--max", "10")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        hechos = [i["item"] for i in self.status_of(nuevo)["items"]]
+        self.assertNotIn("x1", hechos)
+        self.assertEqual(len(hechos), 2)
+
+    def test_resume_de_algo_que_no_es_lote_es_uso_invalido(self):
+        rid = self.submit("suite", "true")
+        self.gate("wait", rid, "--max", "5")
+        self.assertEqual(self.gate("resume", rid).returncode, 64)
+
+
 class PuraTest(unittest.TestCase):
     def test_parse_size(self):
         self.assertEqual(hg.parse_size("1G"), 1 << 30)

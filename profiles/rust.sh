@@ -16,3 +16,7 @@ HARNESS_BUILD_CMD="cargo build"
 HARNESS_LINT_CMD="cargo clippy -- -D warnings"
 HARNESS_RUNTIME_CHECK="cargo --version"
 # cargo-mutants se instala con: cargo install cargo-mutants
+# Mutacion solo con pruebas unitarias (default del arnes; docs/mutation-testing.md):
+# acotala con `cargo mutants -- --lib` (tests unitarios del crate) y dejalo en
+# HARNESS_MUTATION_TEST_GLOB si tu wrapper lo usa. Vacio = suite completa.
+HARNESS_MUTATION_TEST_GLOB=""

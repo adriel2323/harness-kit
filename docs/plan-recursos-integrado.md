@@ -1,6 +1,6 @@
 # Plan integrado: recursos de la máquina, Postgres de test y un camino cómodo para el agente
 
-Estado: **Fases 0 y 1 hechas (2026-12-04)**, salvo R0.5 (`sudo`) y el `update-all` (OK del usuario); sigue la Fase 2 (evaluación y decisiones del usuario: 2026-12-04, tarde).
+Estado: **Fases 0, 1 y 2 hechas (2026-12-04)**, salvo R0.5 (`sudo`) y el `update-all` (OK del usuario); sigue la Fase 3 (evaluación y decisiones del usuario: 2026-12-04, tarde).
 
 **Este documento manda en orden y alcance.** Los dos planes de origen quedan como detalle de diseño:
 
@@ -231,14 +231,14 @@ Todo lo demás de los planes de origen se mantiene: P1 D1 a D8, P2 D1 a D8, knob
 | R1.5 | **hecho** | 2026-12-04 | `tools/hook_heavy.py` + `hook-heavy.sh`: falla abierto, ~22 ms, 39+ casos (`test_hook_heavy.py`). Agente Sonnet |
 | R1.6 | **hecho** | 2026-12-04 | `install.sh --machine` / `--uninstall` (merge sin pisar, backup, idempotente; uninstall borra solo archivos conocidos), `update-all.sh` refresca; 3 tests con HOME temporal. Agente Sonnet |
 | R1.7 | **hecho** | 2026-12-04 | Agentes, `CLAUDE.md`, `AGENTS.md` y `docs/recursos-agentes.md` con `submit`/`wait`, `status` y `.suite-pendiente` (agente Haiku). **Despliegue:** `install.sh --machine` aplicado (hook activo en las 3 configs; verificado en vivo bloqueando `cargo mutants`). `update-all.sh` a los 22 proyectos registrados: **pendiente de OK del usuario** (sobrescribe la maquinaria de cada uno, que no está en git). Ensayo de una mutación real de más de 10 min: en el primer uso real |
-| R2.1 | pendiente | | |
-| R2.2 | pendiente | | |
-| R2.3 | pendiente | | |
-| R2.4 | pendiente | | |
-| R2.5 | pendiente | | |
-| R2.6 | pendiente | | |
-| R2.7 | pendiente (después de R1.1) | | |
-| R2.8 | pendiente | | |
+| R2.1 | **hecho** | 2026-12-04 | `init.sh` usa `progress/.suite-verde` (huella HEAD + diff + sin trackear + config + comando); `--no-cache` para el cierre del lead; `.suite-pendiente` fuerza correr; Stop marca `cached=1`. Agente Sonnet |
+| R2.2 | **hecho** | 2026-12-04 | `docs/mutation-testing.md` (sección de módulo puro con recetas por stack), knob `HARNESS_MUTATION_TEST_GLOB` en perfiles (por ahora declarativo: lo aplican las recetas de cada stack y en Go los tags del runner), `harness_bootstrap` lo detecta y propone, `mutation_tester` informa el «Conjunto de pruebas». Agente Sonnet. Validación en un proyecto real: pendiente |
+| R2.3 | **hecho** | 2026-12-04 | `harness-heavy submit --each … -- CMD {}` (lote bajo un solo turno, veredicto por ítem en `status.json`), `wait` con resumen compacto (solo los fallos), `resume [--include-failed]`; 4 tests nuevos |
+| R2.4 | **hecho** | 2026-12-04 | `RESULT=` en run-tests (suite/one), init.sh, mutate.py (score/killed/lived/total/timed_out/scope) y stryker-runner (score parseado; killed/lived `?`). 17 tests en `test_recursos_fase2.py`. Agente Sonnet |
+| R2.5 | **hecho** | 2026-12-04 | `tools/harness_state.py` + `harness.sh handoff` (valida enums y artifact, cruza con el `RESULT=` del run: `mismatch` → exit 65; `warning` si `score_raw` < umbral), `docs/handoff.md`, regla en `tdd_craftsman`, `judge` y `mutation_tester` (+ espejos). Agente Sonnet |
+| R2.6 | **hecho** | 2026-12-04 | Gatekeeper del lead: si no llega el informe, `harness.sh handoff-show` antes de `SendMessage`. Agente Sonnet |
+| R2.7 | pendiente: medir sobre 6 sesiones reales con el kit actualizado (necesita el `update-all`) | | |
+| R2.8 | **hecho** | 2026-12-04 | `harness.sh state` (feature activa, sobres, marcas de suite, corridas vivas, último `RESULT` del Stop), en el arranque del lead. La aprobación de escenarios no tiene marca en el arnés: `state` remite a `progress/current.md`. Agente Sonnet |
 | R3.0 | pendiente (feature de `web-artefactos`) | | |
 | R3.1 | pendiente | | |
 | R3.2 | pendiente (feature de `web-artefactos`) | | |

@@ -369,6 +369,7 @@ KIT_MACHINERY=(
   "tools/guard-mem.sh" "tools/test-map.sh" "tools/stryker-runner.sh"
   "tools/audit.py" "tools/run-auditor.sh" "docs/plan-comite-audit.md"
   "tools/stop-hook.sh" "docs/recursos-agentes.md"
+  "tools/harness_state.py" "tools/harness.sh" "docs/handoff.md"
   "tools/heavy_gate.py" "tools/heavy.sh" "tools/hook_heavy.py" "tools/hook-heavy.sh"
   "tools/gremlins-runner.sh"
 )
@@ -599,7 +600,7 @@ fi
 
 # ── 4. Permisos de ejecución ────────────────────────────────────────────
 chmod +x "$KIT_DST/init.sh" 2>/dev/null || true
-for s in run-tests.sh test-affected.sh run-mutation.sh harness-env.sh guard-mem.sh test-map.sh stryker-runner.sh stop-hook.sh heavy_gate.py heavy.sh hook_heavy.py hook-heavy.sh gremlins-runner.sh; do
+for s in run-tests.sh test-affected.sh run-mutation.sh harness-env.sh guard-mem.sh test-map.sh stryker-runner.sh stop-hook.sh heavy_gate.py heavy.sh hook_heavy.py hook-heavy.sh gremlins-runner.sh harness.sh harness_state.py; do
   chmod +x "$KIT_DST/tools/$s" 2>/dev/null || true
 done
 

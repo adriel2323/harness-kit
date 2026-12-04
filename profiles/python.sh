@@ -16,3 +16,8 @@ HARNESS_RUNTIME_CHECK="python3 --version"
 # Alternativas comunes (descomenta/edita):
 #   pytest:   HARNESS_TEST_CMD="python3 -m pytest -q"
 #   mutmut:   HARNESS_MUTATION_CMD="mutmut run"
+# Mutacion solo con pruebas unitarias (default del arnes, ver docs/mutation-testing.md):
+# si hay pruebas de integracion pesadas, medi con las del modulo puro. Ejemplos:
+#   HARNESS_MUTATION_TEST_CMD="pytest -x -q -m 'not integration' {scope}"
+#   HARNESS_MUTATION_TEST_CMD="pytest -x -q tests/unit"
+HARNESS_MUTATION_TEST_GLOB=""   # vacio = suite completa (comportamiento previo)

@@ -36,3 +36,6 @@ iteraciones/*.local.md
 progress/.init-last.log
 # Marca de suite no corrida por falta de turno (init.sh, exit 75)
 progress/.suite-pendiente
+# Caché del Stop (huella de la última suite verde) y sobres de los subagentes
+progress/.suite-verde
+progress/.handoff/

@@ -52,6 +52,7 @@ import shlex
 import signal
 import subprocess
 import sys
+import time
 import tokenize
 
 signal.signal(signal.SIGTERM, signal.default_int_handler)
@@ -254,6 +255,27 @@ def _log(progress_file: str | None, line: str) -> None:
         f.write(line + "\n")
 
 
+_STATS: dict = {}
+
+
+def _scope() -> str:
+    """unit si el test de mutación está acotado y no es de integración."""
+    ref = (os.environ.get("HARNESS_MUTATION_TEST_GLOB", "") + " "
+           + os.environ.get("HARNESS_MUTATION_TEST_CMD", "")).strip()
+    return "unit" if ref and "integra" not in ref.lower() else "suite"
+
+
+def _emit_result(rc: int, dur: float) -> None:
+    """Línea RESULT= para máquinas (docs/plan-recursos-integrado.md, R2.4)."""
+    st = _STATS
+    res = "pass" if rc == 0 else "fail"
+    q = lambda k: st.get(k, "?")  # noqa: E731
+    print(f"[harness] RESULT={res} exit={rc} class=mutation"
+          + (f" run={os.environ['HARNESS_HEAVY_RUN_ID']}" if os.environ.get("HARNESS_HEAVY_RUN_ID") else "")
+          + f" dur={int(dur)}s score={q('score')} killed={q('killed')} lived={q('lived')} "
+            f"total={q('total')} timed_out={q('timed_out')} scope={_scope()}")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Prueba de mutación mínima.")
     parser.add_argument("path", help="Archivo de código a mutar.")
@@ -311,6 +333,7 @@ def main(argv: list[str] | None = None) -> int:
 
     killed: list[Mutant] = []
     survived: list[Mutant] = []
+    timed_out = 0
 
     header = (f"── Mutando {args.path} ─ {len(valid)} mutantes válidos "
               f"({skipped_noncompile} descartados por no compilar)")
@@ -332,6 +355,7 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 killed.append(m)
                 mark = "muerto(timeout)" if hung else "muerto"
+                timed_out += 1 if hung else 0
             line = f"  [{i}/{len(valid)}] {mark:15} {m.describe(args.path)}"
             print(line)
             _log(args.progress_file, line)
@@ -349,6 +373,8 @@ def main(argv: list[str] | None = None) -> int:
     total = len(valid)
     score = (len(killed) / total * 100) if total else 100.0
 
+    _STATS.update(score=f"{score:.1f}", killed=len(killed), lived=len(survived),
+                  total=total, timed_out=timed_out)
     print("\n── Resumen ──────────────────────────────────────")
     print(f"  total:    {total}")
     print(f"  killed:   {len(killed)}")
@@ -381,4 +407,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    _t0 = time.monotonic()
+    _rc = main()
+    _emit_result(_rc, time.monotonic() - _t0)
+    sys.exit(_rc)

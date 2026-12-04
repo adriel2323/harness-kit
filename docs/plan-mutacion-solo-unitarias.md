@@ -2,8 +2,8 @@
 
 > Origen: medición real en el proyecto `hacienda` (Sistema de Compras, NestJS + React,
 > Vitest 5 + Testcontainers + Stryker 10), feature 9 `agrupacion`, el 22/10/2026.
-> Estado: **aplicado a mano en ese proyecto; propuesta para el kit**. Nada del kit
-> cambió todavía.
+> Estado: **llevado al kit el 2026-12-04, ver R2.2** (aplicado antes a mano en ese
+> proyecto).
 
 ## El problema
 

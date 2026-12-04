@@ -43,4 +43,13 @@ cd "$HARNESS_PROJECT_ROOT_ABS" || exit 1
 # lo mete en un cgroup transitorio con MemoryMax. Motivo (2026-08-21): un proceso
 # de tests sin techo llego a 10.1 GB de RSS y el OOM killer se llevo puesta la
 # distro WSL entera. Sin cgroups disponibles guard-mem.sh es transparente.
-exec bash "$HARNESS_KIT_DIR/tools/guard-mem.sh" bash -c "$CMD"
+# Corre como hijo (no exec) para medir la duración e imprimir la línea RESULT=
+# (R2.4); el exit code es el del comando de tests, sin tocar.
+CLASS=suite; EXTRA=""
+if [ "${1:-}" = "--one" ]; then CLASS=one; EXTRA=" file=${2:-}"; fi
+_t0=$(date +%s)
+bash "$HARNESS_KIT_DIR/tools/guard-mem.sh" bash -c "$CMD"
+rc=$?
+case "$rc" in 0) _res=pass ;; 75) _res=blocked ;; *) _res=fail ;; esac
+echo "[harness] RESULT=$_res exit=$rc class=$CLASS${HARNESS_HEAVY_RUN_ID:+ run=$HARNESS_HEAVY_RUN_ID} dur=$(( $(date +%s) - _t0 ))s$EXTRA"
+exit "$rc"

@@ -91,7 +91,9 @@ class InstallMachineTest(unittest.TestCase):
         conf.write_text("# custom\n")
         self.run_install()
         self.assertEqual(conf.read_text(), "# custom\n")
-        self.assertFalse((self.home / ".local/bin/harness-testdb").exists())
+        # harness-testdb se instala solo si el kit trae tools/testdb.sh (Fase 3).
+        self.assertEqual((self.home / ".local/bin/harness-testdb").exists(),
+                         (KIT / "tools" / "testdb.sh").exists())
 
     def test_uninstall_restores(self):
         self.run_install()

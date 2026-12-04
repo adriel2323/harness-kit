@@ -25,3 +25,6 @@ HARNESS_RUNTIME_CHECK="go version"
 #   HARNESS_MUTATION_HEAVY_TAGS="integracion integration e2e"
 #   HARNESS_MUTATION_ALLOW_INTEGRATION=1  # permite tags pesados, con workers=1 y -p=1
 #   HARNESS_GREMLINS_BIN=""               # ruta al binario si no esta en PATH/GOBIN
+# Mutacion solo con pruebas unitarias: en Go se logra con build tags y lo aplica
+# gremlins-runner (tags pesados => exit 64 salvo HARNESS_MUTATION_ALLOW_INTEGRATION=1;
+# ver docs/mutation-testing.md). No hace falta un knob extra.

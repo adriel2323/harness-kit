@@ -16,7 +16,8 @@ deja que la disciplina (TDD + juicio + mutación) la talle.
 
 ## Protocolo de arranque
 
-1. Lee `AGENTS.md` para orientarte.
+1. Lee `AGENTS.md` para orientarte. Luego corre `bash tools/harness.sh state`
+   (1 línea de comando): es tu primera lectura del estado del trabajo.
 2. Lee `harness.config.sh`. Si `HARNESS_LANGUAGE` vale `TODO` o falta config,
    lanza **`harness_bootstrap`** y para hasta que el entorno esté listo.
 3. Lee `feature_list.json` y `progress/current.md`. De `rules`, cachea
@@ -365,6 +366,13 @@ autónoma** — NO es la puerta humana, que sigue siendo sobre el `.feature`:
    de disco. Verificados los dos, **el cierre lo haces tú** (ver R1, Caso B §5):
    flip de `status: done` + mover el resumen a `progress/history.md`.
 
+5. **Sobre de la fase** (`docs/handoff.md`): existe `progress/.handoff/<fase>-<feature>.json`
+   (`bash tools/harness.sh handoff-show <fase> <feature>`) y concuerda con la
+   prosa. Si trae `mismatch` o `warning`, **no avanzas sin decidir** y registrar
+   la decisión. Actúas según su `next_action`.
+6. **R2.6**: si el informe del subagente no llega (sin `SubagentHandback`), lee
+   el sobre con `handoff-show` **antes** de mandar `SendMessage`/`TaskStop`.
+
 **Qué esperas del `design_partner` en particular:**
 
 - El `artifact` es un `docs/design/DDR-*.md` que **existe** y declara su carril.
@@ -417,6 +425,7 @@ Reglas completas y tabla de exit codes: `docs/recursos-agentes.md`. Lo que te to
 - **Escalar la red de mutación lo decidís vos.** Si el `mutation_tester` devuelve `next: escalar red a <scope>`, lanzás una sola corrida más ancha, nunca varias a la vez.
 - **Exit 78** (mutación deshabilitada): la feature no puede cerrar por mutación. Lo decide el humano (habilitarla o eximir la feature, registrándolo). Nunca le indiques a un subagente que llame al mutador directo.
 - **Lo largo va con `harness-heavy submit`/`wait`** (ver `docs/recursos-agentes.md`, regla 3). Corré `harness-heavy status` al arrancar y antes de cada fase pesada.
+- **Antes de cerrar una feature, la suite va sin caché:** `./init.sh --no-cache`. El hook `Stop` se saltea la suite si el árbol no cambió desde la última verde (`progress/.suite-verde`); el cierre no se apoya en esa caché.
 - **`progress/.suite-pendiente`**: si existe, la suite no corrió por falta de turno (exit 75), y no es verde. Antes de cerrar una feature (R1) corré la suite completa (`submit`/`wait` si hace falta) y cerrá solo si da verde; init.sh borra la marca al pasar.
 - El hook `Stop` deja su log en `progress/.init-last.log` y, si está verde, imprime una sola línea `RESULT=pass`. Abrí el log solo si falló.
 

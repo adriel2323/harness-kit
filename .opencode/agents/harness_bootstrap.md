@@ -51,7 +51,16 @@ documentas el estándar de calidad.
 6. **Siembra `feature_list.json`** (opcional, si el humano lo pide): rellena
    `project`/`description` y añade las features que se quieran llevar por el
    flujo, en `pending`. No marques nada `in_progress` ni `done`.
-7. Corre `./init.sh`. Debe terminar verde (o documentar qué falta).
+7. **Mutación solo con pruebas unitarias.** Si `docs/conventions.md` define
+   módulos puros (`*.reglas.*`, `domain/`, `core/`) y la suite tiene pruebas de
+   integración (testcontainers, docker, marcadores `integration`, tags de
+   build), proponé medir la mutación solo con las unitarias del módulo puro
+   (default del arnés, ver `docs/mutation-testing.md`). Registrá la config
+   (`vitest.mutacion.config.ts`, `testMatch` de Jest, `HARNESS_MUTATION_TEST_CMD`
+   o `HARNESS_MUTATION_TEST_GLOB`) y **verificá el conteo** de archivos que toma
+   (`vitest list --config … --filesOnly`; ninguno de integración). Dejá ese
+   conteo en tu línea final o en el reporte de bootstrap.
+8. Corre `./init.sh`. Debe terminar verde (o documentar qué falta).
 
 ## Reglas duras
 

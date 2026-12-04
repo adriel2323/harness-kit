@@ -54,3 +54,10 @@ HARNESS_RUNTIME_CHECK="pnpm --version"
 #   npm:    HARNESS_TEST_CMD="npm test --silent"
 #   yarn:   HARNESS_TEST_CMD="yarn test"
 #   vitest: HARNESS_TEST_CMD="pnpm dlx vitest run"
+# Mutacion solo con pruebas unitarias del modulo puro (default del arnes; ver
+# docs/mutation-testing.md). Vacio = suite completa (comportamiento previo).
+# Vitest: un vitest.mutacion.config.ts aparte y `vitest.configFile` en Stryker;
+# verificalo con `vitest list --config vitest.mutacion.config.ts --filesOnly`.
+# Jest: `jest.config.testMatch` en el config de Stryker.
+#   HARNESS_MUTATION_TEST_GLOB="src/**/*.reglas.test.ts"
+HARNESS_MUTATION_TEST_GLOB=""

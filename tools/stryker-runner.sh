@@ -141,4 +141,17 @@ ARGS+=(--concurrency "${HARNESS_MUTATION_CONCURRENCY:-2}")
 
 # guard-mem.sh mete a TODO el arbol de Stryker (proceso padre + workers) en un
 # solo cgroup con MemoryMax: el techo es del conjunto, no por proceso.
-exec bash "$HARNESS_KIT_DIR/tools/guard-mem.sh" "${STRYKER[@]}" "${ARGS[@]}"
+# Corre como hijo con tee para parsear el resumen e imprimir RESULT= (R2.4).
+_t0=$(date +%s)
+_out="$(mktemp)"
+bash "$HARNESS_KIT_DIR/tools/guard-mem.sh" "${STRYKER[@]}" "${ARGS[@]}" 2>&1 | tee "$_out"
+rc=${PIPESTATUS[0]}
+# Stryker imprime "Final mutation score of 85.71 %" y una fila "All files | 85.71 |".
+_clean="$(sed -e 's/\x1b\[[0-9;]*m//g' "$_out")"
+SCORE="$(printf '%s\n' "$_clean" | grep -oiE 'final mutation score of [0-9.]+' | grep -oE '[0-9.]+$' | tail -1)"
+[ -n "$SCORE" ] || SCORE="$(printf '%s\n' "$_clean" | grep -E '^[[:space:]]*All files[[:space:]]*\|' | head -1 | awk -F'|' '{gsub(/ /,"",$2); print $2}')"
+[ -n "$SCORE" ] || SCORE='?'
+rm -f "$_out"
+[ "$rc" -eq 0 ] && _res=pass || _res=fail
+echo "[harness] RESULT=$_res exit=$rc class=mutation${HARNESS_HEAVY_RUN_ID:+ run=$HARNESS_HEAVY_RUN_ID} dur=$(( $(date +%s) - _t0 ))s score=$SCORE killed=? lived=? timed_out=? scope=suite"
+exit "$rc"

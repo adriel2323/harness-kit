@@ -17,8 +17,27 @@ cd "$HERE" || exit 1
 
 # --fast: verificación intermedia con scope de feat (NO es gate de producción).
 # Sin el flag (caso del Stop hook), corre la suite completa como siempre.
+# --no-cache: ignora progress/.suite-verde y corre la suite aunque el árbol no
+# haya cambiado. Combinable con otros flags. EL LEAD USA `./init.sh --no-cache`
+# antes de cerrar una feature: la caché es solo para el hook Stop (R2.1).
 FAST=0
-[ "${1:-}" = "--fast" ] && FAST=1
+NO_CACHE=0
+_T0=$(date +%s)
+for _a in "$@"; do
+  case "$_a" in
+    --fast) FAST=1 ;;
+    --no-cache) NO_CACHE=1 ;;
+  esac
+done
+
+# Línea final RESULT= para máquinas (R2.4). Todo exit pasa por acá.
+_result() { # _result <rc>
+  local _rc="$1" _r=pass
+  [ "$_rc" -eq 75 ] && _r=blocked
+  [ "$_rc" -ne 0 ] && [ "$_rc" -ne 75 ] && _r=fail
+  echo "[harness] RESULT=$_r exit=$_rc class=init dur=$(( $(date +%s) - _T0 ))s"
+}
+trap '_result $?' EXIT
 
 echo "── 1. Cargando configuración del arnés ────────────────"
 
@@ -176,6 +195,23 @@ echo "── 6. Ejecutando tests ───────────────�
 # 2026-12-04 este paso hacía `eval` directo: el hook Stop corría la suite
 # completa (p. ej. `go test -race ./...`) SIN techo, en cada respuesta del
 # agente. Ver docs/plan-recursos-integrado.md (R0.1).
+# Huella del árbol (R2.1): sha1 de HEAD + diff de lo trackeado + contenido de lo
+# no trackeado ni ignorado + harness.config.sh + HARNESS_TEST_CMD. Se calcula en
+# la raíz del proyecto ANTES de correr la suite. Vacía si no es un repo git (sin
+# caché). Se excluyen las marcas del propio arnés (cambian en cada corrida).
+tree_fingerprint() {
+  ( cd "$PROJECT_ROOT_ABS" 2>/dev/null || exit 1
+    git rev-parse --is-inside-work-tree >/dev/null 2>&1 || exit 1
+    { git rev-parse HEAD 2>/dev/null
+      git diff HEAD --binary 2>/dev/null
+      git ls-files -o --exclude-standard -z 2>/dev/null \
+        | grep -zvE '(^|/)progress/\.(suite-verde|suite-pendiente|init-last\.log)$' \
+        | xargs -0 -r sha1sum 2>/dev/null
+      cat "$HERE/harness.config.sh"
+      printf '%s' "${HARNESS_TEST_CMD:-}"
+    } | sha1sum | cut -d' ' -f1 )
+}
+
 if [ "$FAST" = "1" ] && [ -n "${HARNESS_FEAT_SCOPE:-}" ]; then
   CMD="${HARNESS_FEAT_TEST_CMD//\{scope\}/$HARNESS_FEAT_SCOPE}"
   if ( cd "$PROJECT_ROOT_ABS" && bash "$HERE/tools/guard-mem.sh" bash -c "$CMD" ) 2>&1; then
@@ -189,19 +225,29 @@ else
   # Exit 75 = la suite NO corrió porque no hubo turno (máquina ocupada con una
   # mutación u otras suites). NO es verde: se deja la marca
   # progress/.suite-pendiente y el lead la resuelve antes de cerrar una feature.
-  bash "$HERE/tools/run-tests.sh" 2>&1
-  _rc=$?
-  if [ "$_rc" -eq 0 ]; then
-    ok "Todos los tests pasan"
-    rm -f "$HERE/progress/.suite-pendiente"
-  elif [ "$_rc" -eq 75 ]; then
-    warn "Suite NO corrida: máquina ocupada (esto NO es verde). Marca: progress/.suite-pendiente"
-    mkdir -p "$HERE/progress"
-    printf '%s\tsin turno para la suite (exit 75)\n' "$(date -Iseconds)" > "$HERE/progress/.suite-pendiente"
-    SUITE_PENDING=1
+  FP="$(tree_fingerprint)" || FP=""
+  VERDE="$HERE/progress/.suite-verde"
+  if [ "$NO_CACHE" = "0" ] && [ -n "$FP" ] && [ ! -f "$HERE/progress/.suite-pendiente" ] \
+     && [ -f "$VERDE" ] && [ "$(cat "$VERDE" 2>/dev/null)" = "$FP" ]; then
+    ok "Suite ya verde para este estado (huella ${FP:0:12}): no se repite"
+    CACHED=1
   else
-    fail "Hay tests rotos (o el comando de tests falló)"
-    EXIT_CODE=1
+    bash "$HERE/tools/run-tests.sh" 2>&1
+    _rc=$?
+    if [ "$_rc" -eq 0 ]; then
+      ok "Todos los tests pasan"
+      rm -f "$HERE/progress/.suite-pendiente"
+      if [ -n "$FP" ]; then mkdir -p "$HERE/progress"; printf '%s' "$FP" > "$VERDE"; fi
+    elif [ "$_rc" -eq 75 ]; then
+      warn "Suite NO corrida: máquina ocupada (esto NO es verde). Marca: progress/.suite-pendiente"
+      mkdir -p "$HERE/progress"
+      printf '%s\t%s\n' "$(date -Iseconds)" "sin turno para la suite (exit 75)" > "$HERE/progress/.suite-pendiente"
+      SUITE_PENDING=1
+    else
+      fail "Hay tests rotos (o el comando de tests falló)"
+      rm -f "$VERDE"
+      EXIT_CODE=1
+    fi
   fi
 fi
 
