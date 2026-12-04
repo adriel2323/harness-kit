@@ -1,6 +1,6 @@
 # Plan integrado: recursos de la máquina, Postgres de test y un camino cómodo para el agente
 
-Estado: **Fases 0, 1 y 2 hechas (2026-12-04)**, salvo R0.5 (`sudo`) y el `update-all` (OK del usuario); sigue la Fase 3 (evaluación y decisiones del usuario: 2026-12-04, tarde).
+Estado: **Fases 0, 1 y 2 hechas; Fase 3 lado kit (R3.1) hecha (2026-12-04)**, salvo R0.5 (`sudo`) y el `update-all` (OK del usuario); sigue la Fase 3 (evaluación y decisiones del usuario: 2026-12-04, tarde).
 
 **Este documento manda en orden y alcance.** Los dos planes de origen quedan como detalle de diseño:
 
@@ -240,7 +240,7 @@ Todo lo demás de los planes de origen se mantiene: P1 D1 a D8, P2 D1 a D8, knob
 | R2.7 | pendiente: medir sobre 6 sesiones reales con el kit actualizado (necesita el `update-all`) | | |
 | R2.8 | **hecho** | 2026-12-04 | `harness.sh state` (feature activa, sobres, marcas de suite, corridas vivas, último `RESULT` del Stop), en el arranque del lead. La aprobación de escenarios no tiene marca en el arnés: `state` remite a `progress/current.md`. Agente Sonnet |
 | R3.0 | pendiente (feature de `web-artefactos`) | | |
-| R3.1 | pendiente | | |
+| R3.1 | **hecho** (v1) | 2026-12-04 | `tools/testdb.py` + `testdb.sh` (`harness-testdb`): up/down/status/acquire/release/exec/who/log/gc, plantilla por hash de migraciones, rol por lease sin CREATEROLE, REVOKE CONNECT entre proyectos y **barrido** de las bases que el código crea por su cuenta, epoch **dentro del cluster** (un `docker restart` sobre tmpfs conserva los labels pero no los datos). 4 tests con Docker real (`test_testdb.py`, ~16 s). Desvío: no hay variante con docker falso; los casos de borde se probaron contra el contenedor real |
 | R3.2 | pendiente (feature de `web-artefactos`) | | |
 | R3.3 | pendiente | | |
 | R4.1 | pendiente (feature de `mcp-datos`) | | |

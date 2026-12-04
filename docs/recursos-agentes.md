@@ -35,6 +35,7 @@ El 2026-12-04 la máquina se colgó y hubo que apagarla a la fuerza. Dos subagen
 7. **Leé la última línea, no el log.** Los wrappers terminan con una línea `[harness] RESULT=…`, y el hook `Stop` deja su log en `progress/.init-last.log`. Abrí el log solo si `RESULT` no alcanza para decidir.
 8. **Nunca crees `.harness-guard-off` ni pongas `HARNESS_GUARD=off`** al lanzar Claude, ni apagues protecciones (`HARNESS_MEM_MAX=off`, etc.). Apagar el hook de usuario es solo decisión del humano.
 9. **Mirá el turno antes de algo pesado.** Corré `harness-heavy status` antes de lanzar una corrida pesada: muestra quién tiene el turno y quién espera.
+10. **Postgres de test: el compartido, no uno propio.** Si el proyecto ya usa `testdb` (`HARNESS_TESTDB_ADMIN_URL` en el entorno), no levantes un `docker run postgres` ni un testcontainer: pedí una base con `harness-testdb exec -- <cmd>`. Si algo quedó colgado, `harness-testdb who <base>` dice de quién es y `harness-testdb gc` limpia solo lo muerto. No borres bases ajenas a mano.
 
 ## Exit code → acción
 
