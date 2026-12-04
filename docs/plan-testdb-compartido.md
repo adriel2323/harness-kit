@@ -287,7 +287,7 @@ Quedaron afuera por las decisiones: `HARNESS_TESTDB_FALLBACK` (D3: no hay fallba
 | D3 | **Fallar** si el servidor no levanta | Sin fallback automático; el opt-out es siempre explícito |
 | D4 | **La misma versión que producción: 16 en todos** | Un solo servidor `harness-pg16`; `web-artefactos` y `mcp-datos` pasan de 17 a 16 (verificarlo en el piloto) |
 | D5 | **Sin `CREATEROLE`** | Roles fijos declarados en la config; los tests que crean o alteran roles van a opt-out |
-| D6 | **Solo unitarias** en la mutación por defecto | `ALLOW_INTEGRATION=1` se habilita por proyecto solo después de que el piloto muestre que es barato |
+| D6 | **Solo unitarias** en la mutación por defecto | `ALLOW_INTEGRATION=1` se habilita por proyecto solo si su integración corre con Postgres en RAM (tmpfs + fsync=off) y tarda < ~10 s por paquete. **Decidido 2026-12-04** con la medición del piloto (R3.2/R3.3) |
 | D7 | Sigue a P1-D2 (abortar, sin pausas) | `idle_in_transaction` en 900 s, independiente del vigilante |
 | D8 | **Sin prefijo obligatorio** | Atribución por dueño (`datdba`/`nspowner`); los adaptadores ponen el prefijo cuando generan nombres |
 
