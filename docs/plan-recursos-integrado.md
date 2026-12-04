@@ -1,6 +1,6 @@
 # Plan integrado: recursos de la máquina, Postgres de test y un camino cómodo para el agente
 
-Estado: **Fase 0 hecha salvo R0.5 (2026-12-04)**; sigue la Fase 1 (evaluación y decisiones del usuario: 2026-12-04, tarde).
+Estado: **Fases 0 y 1 hechas (2026-12-04)**, salvo R0.5 (`sudo`) y el `update-all` (OK del usuario); sigue la Fase 2 (evaluación y decisiones del usuario: 2026-12-04, tarde).
 
 **Este documento manda en orden y alcance.** Los dos planes de origen quedan como detalle de diseño:
 
@@ -230,7 +230,7 @@ Todo lo demás de los planes de origen se mantiene: P1 D1 a D8, P2 D1 a D8, knob
 | R1.4 | **hecho** | 2026-12-04 | `tools/gremlins-runner.sh` (base `1609e0`, jaula → guard-mem, exit 64 con tags pesados, línea `RESULT=`), `profiles/go.sh`; 10 tests. Agente Sonnet |
 | R1.5 | **hecho** | 2026-12-04 | `tools/hook_heavy.py` + `hook-heavy.sh`: falla abierto, ~22 ms, 39+ casos (`test_hook_heavy.py`). Agente Sonnet |
 | R1.6 | **hecho** | 2026-12-04 | `install.sh --machine` / `--uninstall` (merge sin pisar, backup, idempotente; uninstall borra solo archivos conocidos), `update-all.sh` refresca; 3 tests con HOME temporal. Agente Sonnet |
-| R1.7 | pendiente | | |
+| R1.7 | **hecho** | 2026-12-04 | Agentes, `CLAUDE.md`, `AGENTS.md` y `docs/recursos-agentes.md` con `submit`/`wait`, `status` y `.suite-pendiente` (agente Haiku). **Despliegue:** `install.sh --machine` aplicado (hook activo en las 3 configs; verificado en vivo bloqueando `cargo mutants`). `update-all.sh` a los 22 proyectos registrados: **pendiente de OK del usuario** (sobrescribe la maquinaria de cada uno, que no está en git). Ensayo de una mutación real de más de 10 min: en el primer uso real |
 | R2.1 | pendiente | | |
 | R2.2 | pendiente | | |
 | R2.3 | pendiente | | |
