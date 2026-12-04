@@ -169,10 +169,6 @@ def read_script(p):
 
 
 def scan_line(raw, cwd, depth, is_script, r):
-    if WARN_TAGS_RE.search(raw):
-        r.warn.append("go test con tags de integracion")
-    if WARN_DOCKER_RE.search(raw):
-        r.warn.append("docker run con postgres")
     cs = []
 
     def sub_c(m):
@@ -194,8 +190,16 @@ def scan_line(raw, cwd, depth, is_script, r):
         if not tokens:
             continue
         joined = " ".join(tokens)
-        if os.path.basename(tokens[0]) == "harness-heavy" or "heavy.sh" in joined:
+        base0 = os.path.basename(tokens[0])
+        # Lo que ya pasa por el turno (o por un lease de testdb) no se avisa.
+        if base0 == "harness-heavy" or "heavy.sh" in joined:
             continue
+        if base0 in ("harness-testdb", "testdb.sh") or (len(tokens) > 1 and os.path.basename(tokens[1]) == "testdb.sh"):
+            continue
+        if WARN_TAGS_RE.search(joined):
+            r.warn.append("go test con tags de integracion")
+        if WARN_DOCKER_RE.search(joined):
+            r.warn.append("docker run con postgres")
         mut = detect_mut(tokens)
         if mut:
             r.block.append(("mut", mut))

@@ -47,6 +47,12 @@ CASES = [
     ("go test -tags integracion ./...", "warn"),
     ("go test -count=1 -tags=integration ./x", "warn"),
     ("docker run -d --rm localhost:5000/postgres:17", "warn"),
+    # lo que ya pasa por el turno o por un lease no se avisa (falso positivo visto en R3.2)
+    ("harness-heavy submit --class suite --label \"a b\" -- go test -tags integracion ./...", "allow"),
+    ("cd /x && harness-heavy submit --class suite -- env PATH=/a go test -tags integracion ./... | sed -n x > /t/r", "allow"),
+    ("harness-testdb exec -- go test -tags integracion ./...", "allow"),
+    ("harness-heavy status; go test -tags integracion ./...", "warn"),
+    ("bash -c \"docker run -d postgres:16\"", "warn"),
     ("npm run build &", "allow"),
     ("sleep 5 &", "allow"),
     ("ls & wait", "allow"),

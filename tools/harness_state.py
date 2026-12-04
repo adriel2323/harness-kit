@@ -9,7 +9,25 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-KIT = Path(__file__).resolve().parent.parent
+def find_kit() -> Path:
+    """Raíz del arnés del proyecto en el que se está trabajando, no la del
+    script: un agente puede correr el harness.sh de otro árbol (el kit, un
+    worktree viejo). Orden: HARNESS_KIT_DIR; subiendo desde el cwd, el primer
+    dir con feature_list.json (o <dir>/harness-kit/feature_list.json, layout
+    --share-harness); si no, la carpeta del script."""
+    env = os.environ.get("HARNESS_KIT_DIR")
+    if env and (Path(env) / "feature_list.json").exists():
+        return Path(env).resolve()
+    d = Path.cwd().resolve()
+    for c in (d, *d.parents):
+        if (c / "feature_list.json").exists():
+            return c
+        if (c / "harness-kit" / "feature_list.json").exists():
+            return c / "harness-kit"
+    return Path(__file__).resolve().parent.parent
+
+
+KIT = find_kit()
 PROGRESS = KIT / "progress"
 HANDOFF = PROGRESS / ".handoff"
 STATUS = ("done", "partial", "blocked")
@@ -53,7 +71,7 @@ def cmd_handoff(a) -> int:
             return EX_USAGE
     if a.artifact:
         p = Path(a.artifact)
-        if not (p if p.is_absolute() else KIT / p).exists():
+        if not any(c.exists() for c in ((p,) if p.is_absolute() else (Path.cwd() / p, KIT / p, KIT.parent / p))):
             print(f"error: --artifact no existe: {a.artifact}", file=sys.stderr)
             return EX_USAGE
     env = {"v": 1, "fase": a.fase, "feature": a.feature}
