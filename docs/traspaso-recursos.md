@@ -24,7 +24,7 @@ aprueba el `judge` (Opus) y vos cerrás (R1).
 | 1 | hecho | turno global `harness-heavy` (`tools/heavy_gate.py`): `run`/`submit`/`wait`/`status`/`resume`; hook de usuario `PreToolUse(Bash)` (`tools/hook_heavy.py`) que bloquea mutación directa y pesado en segundo plano y **avisa** de lo demás; `gremlins-runner.sh`; `install.sh --machine` |
 | 2 | hecho | caché del Stop (`progress/.suite-verde`, `./init.sh --no-cache` para cerrar), línea `[harness] RESULT=` en todos los wrappers, lotes reanudables (`submit --each`, `resume`), mutación solo unitarias, sobre de entrega (`tools/harness.sh handoff|handoff-show|state`, `docs/handoff.md`) |
 | 3 | hecho | `testdb` v1 (`tools/testdb.py`, comando `harness-testdb`); R3.0 y R3.2 en `web-artefactos` (ver §4); R3.3 decidido |
-| 4 | **pendiente** | R4.1 `mcp-datos` y clones |
+| 4 | hecho | R4.1: feature 48 `contenedores_en_ram` de `mcp-datos` (merge `cba68c4` en `feat/publicar-archivo`, sin push): −29 % disco, −20 % tiempo, 0 huérfanos tras `kill -9`. Ver la tabla del plan |
 | 5 | **en curso** | R5.1 muestreo; R5.2–R5.4 esperan datos |
 
 Commits del kit, del más nuevo al más viejo: `e52245b` R3.3 · `3f1f13b` R3.2 · `9e6e015` fix hook + handoff ·
@@ -74,19 +74,10 @@ y `bash tools/mirror-check.sh`.
 
 ## 6. Pendiente, en orden sugerido
 
-1. **R4.1 `mcp-datos`** (`/home/adriel2323/munisn/mcp-datos`). Al 2026-12-06 existen además `mcp-datos-archivo`,
-   `mcp-datos-archivo-37…40`, `mcp-datos-local`, `mcp-datos-oracle` y `mcp-datos-sql`: casi todos son **worktrees** de
-   `mcp-datos` con features en curso (`feat/archivo-e1*`, `feat/18-sql-oracle`, `fix/15-cancelacion-pg`);
-   `mcp-datos-local` es otro repo. Confirmar con el usuario cuáles siguen vivos. El cambio va en una rama propia
-   de `mcp-datos`; los worktrees lo reciben cuando sus ramas se actualicen:
-   1. Medir la línea base de la integración con `tools/medir.sh` (3 corridas, siempre dentro de `harness-heavy`).
-   2. Feature del proyecto (por su flujo, con `tdd_craftsman` en worktree): Postgres de prueba de 17 a 16 y en
-      tmpfs + fsync=off (`pgprueba.Levantar`). Es lo barato y lo que más ahorra.
-   3. Después, el lease de `testdb` si existe la variable; roles fijos en `HARNESS_TESTDB_ROLES` y
-      `HARNESS_TESTDB_SHARED_ROLES` (`mcp_app`, `archivo_app`…, compartidos con `web-artefactos`).
-   4. Medir de nuevo y anotar en la tabla del plan.
-   Antes de lanzar: preguntar al usuario el enfoque si aparecen tests que necesiten superusuario (en
-   `web-artefactos` eligió «mixto»).
+1. ~~R4.1~~ **hecho** (2026-12-06). Quedan dos cosas menores: (a) el resto del disco de `mcp-datos` es Oracle
+   (~1.3 GB por contenedor); pasarlo a tmpfs cuesta esa RAM, así que solo conviene si la Fase 5 muestra margen;
+   (b) el worktree `mcp-datos-r41` se puede borrar (`git worktree remove ../mcp-datos-r41`). Los worktrees
+   viejos de `mcp-datos` (archivo*, oracle, sql) el usuario no sabe si siguen vivos: no se tocaron.
 2. **Commits del kit en los proyectos:** `update-all` dejó archivos del kit modificados sin commitear en cada repo
    (ej. `ia_muni_frontend` 47, `protocolo-emergencia` 24, `mcp-datos` 21, `web-artefactos` 20). No commitear en
    repos ajenos sin OK del usuario.
@@ -96,7 +87,9 @@ y `bash tools/mirror-check.sh`.
 4. **R2.7:** medir la comunicación entre agentes sobre 6 sesiones reales (depende del punto 3).
 5. **Fase 5:** con ~500 muestras, sacar umbrales para R5.2 (admisión) y R5.3 (vigilante); R5.4 (shim de Docker)
    solo si la medición muestra contenedores sin límites.
-6. **Del kit, cuando se pueda:** `HARNESS_MUTATION_TEST_GLOB` está documentado en los perfiles pero ningún script lo
+6. **Hook:** avisa de un `go test -tags integracion` escrito dentro de un heredoc (solo crea el script, no lo
+   corre). Falso positivo menor.
+7. **Del kit, cuando se pueda:** `HARNESS_MUTATION_TEST_GLOB` está documentado en los perfiles pero ningún script lo
    lee aún; la receta de Rust (`cargo mutants -- --lib`) no está validada; `stryker-runner` no informa
    `killed`/`lived`.
 
