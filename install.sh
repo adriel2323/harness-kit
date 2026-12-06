@@ -492,14 +492,25 @@ if [ -f "$SETTINGS_DST" ] && [ "$MACH_FORCE" -ne 1 ]; then
   warn "ya existe (usa --force): .claude/settings.json"
 else
   mkdir -p "$CLAUDE_DST"
-  if [ "$UPDATE" -eq 1 ] && [ -f "$SETTINGS_DST" ]; then
-    cp "$SETTINGS_DST" "$SETTINGS_DST.bak"
-    info "backup: .claude/settings.json → settings.json.bak (revisa si lo habías personalizado)"
-  fi
+  _kit_settings="$(mktemp)"
   sed -e "s|bash tools/|bash $KIT_SUBDIR/tools/|g" \
       -e "s|\\./init\\.sh|$KIT_SUBDIR/init.sh|g" \
-      "$KIT_DIR/.claude/settings.json" > "$SETTINGS_DST"
-  ok "Generado .claude/settings.json (hooks → $KIT_SUBDIR/)"
+      "$KIT_DIR/.claude/settings.json" > "$_kit_settings"
+  if [ "$UPDATE" -eq 1 ] && [ -f "$SETTINGS_DST" ]; then
+    # Fusión, no regeneración: conserva permisos, hooks y claves propias del proyecto.
+    cp "$SETTINGS_DST" "$SETTINGS_DST.bak"
+    if python3 "$KIT_DIR/tools/merge_settings.py" "$SETTINGS_DST" "$_kit_settings" > "$_kit_settings.out"; then
+      mv "$_kit_settings.out" "$SETTINGS_DST"
+      ok "Fusionado .claude/settings.json (hooks del kit al día; permisos y hooks propios conservados; backup en settings.json.bak)"
+    else
+      rm -f "$_kit_settings.out"
+      warn "no pude fusionar .claude/settings.json (¿JSON inválido?): lo dejo intacto"
+    fi
+  else
+    cp "$_kit_settings" "$SETTINGS_DST"
+    ok "Generado .claude/settings.json (hooks → $KIT_SUBDIR/)"
+  fi
+  rm -f "$_kit_settings"
 fi
 
 # ── 1d. .claude/CLAUDE.md (puntero fino + regla de base) ────────────────
@@ -634,7 +645,7 @@ if [ "$MIGRATE" -eq 1 ]; then
 elif [ "$UPDATE" -eq 1 ]; then
   ok "Arnés ACTUALIZADO en $TARGET/$KIT_SUBDIR/ (versión $KIT_VERSION)"
   echo "   Estado preservado: feature_list.json, project-spec.md, progress/, features/, harness.config.sh"
-  [ -f "$SETTINGS_DST.bak" ] && echo "   settings.json regenerado; tu versión anterior quedó en settings.json.bak"
+  [ -f "$SETTINGS_DST.bak" ] && echo "   settings.json fusionado (permisos y hooks propios conservados); la versión anterior quedó en settings.json.bak"
   echo ""
   echo "Siguiente paso:"
   echo "  1. cd $TARGET && $KIT_SUBDIR/init.sh   # debe terminar verde"
