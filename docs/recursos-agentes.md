@@ -36,6 +36,7 @@ El 2026-12-04 la máquina se colgó y hubo que apagarla a la fuerza. Dos subagen
 8. **Nunca crees `.harness-guard-off` ni pongas `HARNESS_GUARD=off`** al lanzar Claude, ni apagues protecciones (`HARNESS_MEM_MAX=off`, etc.). Apagar el hook de usuario es solo decisión del humano.
 9. **Mirá el turno antes de algo pesado.** Corré `harness-heavy status` antes de lanzar una corrida pesada: muestra quién tiene el turno y quién espera.
 10. **Postgres de test: el compartido, no uno propio.** Si el proyecto ya usa `testdb` (`HARNESS_TESTDB_ADMIN_URL` en el entorno), no levantes un `docker run postgres` ni un testcontainer: pedí una base con `harness-testdb exec -- <cmd>`. Si algo quedó colgado, `harness-testdb who <base>` dice de quién es y `harness-testdb gc` limpia solo lo muerto. No borres bases ajenas a mano.
+11. **Si un helper de pruebas levanta un contenedor propio** (testcontainers, `docker run`), que lleve la etiqueta `harness.run=$HARNESS_HEAVY_RUN_ID` cuando esa variable exista: `harness-heavy` borra esos contenedores al terminar la corrida, aunque el test muera con `kill -9`. Y que su base de datos corra en tmpfs con la durabilidad apagada (Postgres: `fsync=off`, `synchronous_commit=off`, `full_page_writes=off`): es lo que más ahorra disco y tiempo. Ojo: con tmpfs, `docker stop` borra los datos; los tests que detienen y reanudan el servidor necesitan un contenedor en disco.
 
 ## Exit code → acción
 
