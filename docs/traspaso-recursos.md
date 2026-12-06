@@ -78,10 +78,13 @@ y `bash tools/mirror-check.sh`.
    (~1.3 GB por contenedor); pasarlo a tmpfs cuesta esa RAM, así que solo conviene si la Fase 5 muestra margen;
    (b) el worktree `mcp-datos-r41` se puede borrar (`git worktree remove ../mcp-datos-r41`). Los worktrees
    viejos de `mcp-datos` (archivo*, oracle, sql) el usuario no sabe si siguen vivos: no se tocaron.
-2. **Commits del kit en los proyectos:** `update-all` dejó archivos del kit modificados sin commitear en cada repo
-   (ej. `ia_muni_frontend` 47, `protocolo-emergencia` 24, `mcp-datos` 21, `web-artefactos` 20). No commitear en
-   repos ajenos sin OK del usuario.
-3. **Nuevo `./update-all.sh`** (pedir OK al usuario): lleva a los proyectos el fix `9e6e015` de `harness.sh handoff`
+2. ~~Commits del kit en los proyectos~~ **hecho** (2026-12-06): 19 repos, solo los archivos del kit (y el
+   `.gitignore`, que en 7 repos incluía reglas propias: el usuario dijo commitearlas), en la rama actual de cada uno,
+   con `git commit -- <rutas>`; nada sin push. Los `.claude/settings.json.bak` quedan sin versionar (respaldos).
+   **Hallazgo:** el `--update` regeneraba `.claude/settings.json` y en `entorno-ia-campaña` borró las
+   denegaciones de VistaSocial (publicar/borrar/mandar mails) y de secretos. Restaurado a mano (unión) y arreglado en
+   el kit (`f520d61`, `tools/merge_settings.py`: fusión, no regeneración). Los otros 21 proyectos no perdieron nada.
+3. **Nuevo `./update-all.sh`** (pedir OK al usuario): lleva a los proyectos el fix `9e6e015` de `harness.sh handoff` y, ya con la fusión de `settings.json` (`f520d61`), sin riesgo de pisar permisos
    (resuelve la raíz desde el cwd, incluido el layout `harness-kit/`). El hook ya está al día (es de máquina).
    Probar antes con `--dry-run`.
 4. **R2.7:** medir la comunicación entre agentes sobre 6 sesiones reales (depende del punto 3).
