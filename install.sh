@@ -581,15 +581,20 @@ fi
 GI_START="# >>> craftsman-harness (local-only, gestionado por install.sh) >>>"
 GI_END="# <<< craftsman-harness <<<"
 
+# Una ruta del kit va al bloque solo si el proyecto NO la versiona: ignorar un archivo versionado
+# (p. ej. un .claude/settings.json con permisos propios) obliga a excepciones `!` que el bloque pisa.
+gi_file() {
+  git -C "$TARGET" ls-files --error-unmatch -- "${1#/}" >/dev/null 2>&1 || echo "$1"
+}
 build_ignore_block() {
   echo "$GI_START"
   echo "# Quita estas líneas (o instala con --share-harness) si quieres versionar el arnés."
   echo "/$KIT_SUBDIR/"
   echo "/.harness-legacy-backup-*.tgz"
-  echo "/.claude/settings.json"
-  echo "/.claude/CLAUDE.md"
-  for a in "${AGENT_FILES[@]}"; do echo "/.claude/agents/$a"; done
-  for s in "${SKILL_FILES[@]}"; do echo "/.claude/skills/$s"; done
+  gi_file "/.claude/settings.json"
+  gi_file "/.claude/CLAUDE.md"
+  for a in "${AGENT_FILES[@]}"; do gi_file "/.claude/agents/$a"; done
+  for s in "${SKILL_FILES[@]}"; do gi_file "/.claude/skills/$s"; done
   for a in "${OPENCODE_AGENT_FILES[@]}"; do echo "/$KIT_SUBDIR/.opencode/agents/$a"; done
   echo "$GI_END"
 }
@@ -600,8 +605,9 @@ else
   GI="$TARGET/.gitignore"
   TMP_GI="$(mktemp)"
   if [ -f "$GI" ]; then
-    awk -v s="$GI_START" -v e="$GI_END" '$0==s{skip=1} skip!=1{print} $0==e{skip=0}' "$GI" > "$TMP_GI"
-    if [ -s "$TMP_GI" ] && [ -n "$(tail -c1 "$TMP_GI")" ]; then printf "\n" >> "$TMP_GI"; fi
+    # Quita el bloque y las líneas en blanco del final (si no, cada --update suma una), y deja
+    # exactamente una línea en blanco de separación antes del bloque.
+    awk -v s="$GI_START" -v e="$GI_END" '$0==s{skip=1} skip!=1{if($0 ~ /^[[:space:]]*$/){n++} else {for(;n>0;n--)print ""; print}} $0==e{skip=0}' "$GI" > "$TMP_GI"
     [ -s "$TMP_GI" ] && printf "\n" >> "$TMP_GI"
   fi
   build_ignore_block >> "$TMP_GI"
