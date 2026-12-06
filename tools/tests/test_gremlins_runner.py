@@ -62,6 +62,44 @@ class GremlinsRunner(unittest.TestCase):
     def invocado(self) -> str:
         return self.log.read_text() if self.log.exists() else ""
 
+    def _arbol(self):
+        # o/ con dos archivos y dos subpaquetes; pg/ repite un nombre de archivo de o/.
+        for rel in ("o/a.go", "o/lexico.go", "o/pg/lexico.go", "o/pg/v.go", "o/mysql/v.go"):
+            f = self.kit / rel
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text("package x\n")
+
+    def llamadas(self):
+        return [l[5:].split() for l in self.invocado().splitlines() if l.startswith("ARGS ")]
+
+    def excluidos(self, args):
+        return [args[i + 1] for i, a in enumerate(args) if a == "-E"]
+
+    def test_por_archivo_no_recorre_subpaquetes(self):
+        # gremlins recorre recursivo y matchea -E contra la ruta relativa al dir:
+        # pedir o/a.go no debe mutar o/pg/ ni o/mysql/.
+        self._arbol()
+        r = self.run_runner("o/a.go")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        (args,) = self.llamadas()
+        self.assertEqual(args[-1], "./o")
+        ex = self.excluidos(args)
+        self.assertIn("^lexico\\.go$", ex)
+        self.assertIn("^pg/", ex)
+        self.assertIn("^mysql/", ex)
+        self.assertFalse(any(re.search(e, "a.go") for e in ex), ex)
+
+    def test_exclusiones_por_directorio_no_se_cruzan(self):
+        # o/lexico.go queda fuera en ./o, pero pg/lexico.go pedido se muta en ./o/pg.
+        self._arbol()
+        r = self.run_runner("o/a.go", "o/pg/lexico.go")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        por_dir = {a[-1]: self.excluidos(a) for a in self.llamadas()}
+        self.assertEqual(set(por_dir), {"./o", "./o/pg"})
+        self.assertIn("^pg/", por_dir["./o"])
+        self.assertFalse(any(re.search(e, "lexico.go") for e in por_dir["./o/pg"]), por_dir["./o/pg"])
+        self.assertIn("^v\\.go$", por_dir["./o/pg"])
+
     def test_tags_pesados_exit_64_sin_invocar_gremlins(self):
         r = self.run_runner("-t", "integracion")
         self.assertEqual(r.returncode, 64, r.stderr)

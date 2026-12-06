@@ -133,9 +133,14 @@ fi
 THRESHOLD="${HARNESS_MUTATION_THRESHOLD:-100}"
 
 # Objetivo: archivos -> un paquete (su directorio) + exclusion de los demas .go
-# de ese directorio. Sin args: HARNESS_FEAT_SCOPE o el modulo entero.
+# de ese directorio Y de sus subdirectorios. Sin args: HARNESS_FEAT_SCOPE o el
+# modulo entero (recursivo a proposito).
+# gremlins recorre el directorio RECURSIVO y matchea -E contra la ruta relativa
+# a ese directorio ("a.go", "pg/b.go"): por eso las exclusiones van ancladas
+# con ^ y se arman POR DIRECTORIO (EXCL_BY_DIR), no una lista comun a todos.
 TARGET_DIRS=(); KEEP=()
-EXCLUDES=()
+declare -A EXCL_BY_DIR=()
+re_quote() { printf '%s' "$1" | sed 's/[.[\*^$()+?{|]/\\&/g'; }
 if [ "$#" -gt 0 ]; then
   for f in "$@"; do
     f="${f#./}"
@@ -146,14 +151,22 @@ if [ "$#" -gt 0 ]; then
     case " ${TARGET_DIRS[*]:-} " in *" ./$dir "*) ;; *) TARGET_DIRS+=("./$dir") ;; esac
     KEEP+=("$f")
   done
-  # excluir (por regexp de ruta) todo .go no test de esos directorios que no se pidio
+  # por directorio: excluir todo .go no test que no se pidio y todo subdirectorio
+  # (si un subdirectorio tiene archivos pedidos, es su propio TARGET_DIR).
   for d in "${TARGET_DIRS[@]}"; do
+    ex=""
     for g in "$d"/*.go; do
+      [ -f "$g" ] || continue
       g="${g#./}"
       case "$g" in *_test.go) continue ;; esac
       keep=0; for k in "${KEEP[@]}"; do [ "$k" = "$g" ] && keep=1; done
-      [ "$keep" = 0 ] && EXCLUDES+=(-E "(^|/)$(basename "$g" | sed 's/[.[\*^$()+?{|]/\\&/g')\$")
+      [ "$keep" = 0 ] && ex+="^$(re_quote "$(basename "$g")")\$"$'\n'
     done
+    for s in "$d"/*/; do
+      [ -d "$s" ] || continue
+      ex+="^$(re_quote "$(basename "$s")")/"$'\n'
+    done
+    EXCL_BY_DIR[$d]="$ex"
   done
 elif [ -n "${HARNESS_FEAT_SCOPE:-}" ]; then
   # shellcheck disable=SC2206
@@ -183,7 +196,9 @@ OUT="$(mktemp)"; trap 'rm -f "$OUT"' EXIT
 K=0; L=0; T=0; N=0; V=0
 SCORE=?
 for d in "${TARGET_DIRS[@]}"; do
-  echo "[gremlins-runner] gremlins unleash -i $d" >&2
+  EXCLUDES=()
+  while IFS= read -r e; do [ -n "$e" ] && EXCLUDES+=(-E "$e"); done <<<"${EXCL_BY_DIR[$d]:-}"
+  echo "[gremlins-runner] gremlins unleash -i $d${EXCLUDES[*]:+ (excluye $(( ${#EXCLUDES[@]} / 2 )) rutas: no recursivo)}" >&2
   # -count=1: sin la caché de go test, la cobertura sale completa y el timeout
   # (COEF × duración de la corrida de cobertura) no se queda en <1 s.
   # Techo de memoria via guard-mem.sh (ver encabezado). Corre como hijo (sin exec)
@@ -192,7 +207,7 @@ for d in "${TARGET_DIRS[@]}"; do
     bash "$HARNESS_KIT_DIR/tools/guard-mem.sh" "$GREMLINS" unleash -i \
     --workers "$WORKERS" \
     --timeout-coefficient "${HARNESS_GREMLINS_TIMEOUT_COEF:-30}" \
-    "${TAGFLAG[@]}" "${EXCLUDES[@]}" "$d" >"$OUT" 2>&1
+    "${TAGFLAG[@]}" ${EXCLUDES[@]+"${EXCLUDES[@]}"} "$d" >"$OUT" 2>&1
   rc=$?
   cat "$OUT"
   # Los exit codes de gremlins por umbral no se usan (sin thresholds): rc != 0 es error real.
