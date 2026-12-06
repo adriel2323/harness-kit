@@ -1,5 +1,7 @@
 # Plan integrado: recursos de la máquina, Postgres de test y un camino cómodo para el agente
 
+> **Para retomar:** leé primero `docs/traspaso-recursos.md` (estado, decisiones y próximos pasos).
+
 Estado: **Fases 0, 1 y 2 hechas; Fase 3 lado kit (R3.1) hecha; `update-all` corrido en 22/22 proyectos (2026-12-04)**. Pendiente: R3.0/R3.2/R4.1 (features de `web-artefactos` y `mcp-datos`, con puerta humana), R2.7 (medición en sesiones reales) y Fase 5 (muestreo R5.1 en curso hasta el 2026-12-11).
 
 **Este documento manda en orden y alcance.** Los dos planes de origen quedan como detalle de diseño:
