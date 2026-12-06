@@ -12,4 +12,5 @@ sleep 0.5; s0=$(sec); t0=$(date +%s.%N)
 "$@" > "$ev.out" 2>&1; rc=$?
 t1=$(date +%s.%N); s1=$(sec); sleep 0.5; kill $EP 2>/dev/null
 printf '[medir] %s rc=%s contenedores=%s escritos_MB=%s seg=%.1f\n' "$et" "$rc" "$(wc -l < "$ev")" "$(( (s1-s0)*512/1048576 ))" "$(echo "$t1-$t0" | bc)"
+echo "[medir] $et por_imagen: $(sort "$ev" | uniq -c | awk '{printf "%s×%s ",$1,$2}')"
 echo "[medir] $et pass=$(grep -c -- '--- PASS' "$ev.out") skip=$(grep -c -- '--- SKIP' "$ev.out")"; grep -E "^(FAIL|--- FAIL)" "$ev.out" | head -5; rm -f "$ev" "$ev.out"; exit $rc
