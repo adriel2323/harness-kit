@@ -179,6 +179,8 @@ def scan_line(raw, cwd, depth, is_script, r):
     if not is_script:
         line = QUOTED_RE.sub('""', line)
     line = re.sub(r"\d*>&(\d+|-)?|&>", " RDR ", line)
+    # $(…) y `…` abren un comando propio: se tratan como separadores para ver su primer token.
+    line = re.sub(r"\$\(|`|\)", " ; ", line)
     parts = re.split(r"(&&|\|\||;|\||&)", line)
     for i in range(0, len(parts), 2):
         bg_term = i + 1 < len(parts) and parts[i + 1] == "&"

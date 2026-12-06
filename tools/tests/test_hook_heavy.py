@@ -50,6 +50,9 @@ CASES = [
     # lo que ya pasa por el turno o por un lease no se avisa (falso positivo visto en R3.2)
     ("harness-heavy submit --class suite --label \"a b\" -- go test -tags integracion ./...", "allow"),
     ("cd /x && harness-heavy submit --class suite -- env PATH=/a go test -tags integracion ./... | sed -n x > /t/r", "allow"),
+    ("id=$(harness-heavy submit --class suite -- go test -tags integracion ./... | sed -n x); echo $id", "allow"),
+    ("echo $(harness-heavy submit --class suite -- go test -tags integracion ./...)", "allow"),
+    ("id=$(go test -tags integracion ./...)", "warn"),
     ("harness-testdb exec -- go test -tags integracion ./...", "allow"),
     ("harness-heavy status; go test -tags integracion ./...", "warn"),
     ("bash -c \"docker run -d postgres:16\"", "warn"),
