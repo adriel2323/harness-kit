@@ -84,10 +84,12 @@ y `bash tools/mirror-check.sh`.
    **Hallazgo:** el `--update` regeneraba `.claude/settings.json` y en `entorno-ia-campaña` borró las
    denegaciones de VistaSocial (publicar/borrar/mandar mails) y de secretos. Restaurado a mano (unión) y arreglado en
    el kit (`f520d61`, `tools/merge_settings.py`: fusión, no regeneración). Los otros 21 proyectos no perdieron nada.
-3. **Nuevo `./update-all.sh`** (pedir OK al usuario): lleva a los proyectos el fix `9e6e015` de `harness.sh handoff` y, ya con la fusión de `settings.json` (`f520d61`), sin riesgo de pisar permisos
-   (resuelve la raíz desde el cwd, incluido el layout `harness-kit/`). El hook ya está al día (es de máquina).
-   Probar antes con `--dry-run`.
-4. **R2.7:** medir la comunicación entre agentes sobre 6 sesiones reales (depende del punto 3).
+3. ~~Nuevo `update-all`~~ **hecho** (2026-12-06): 22/22 proyectos en `71e32b2` (llevó el fix de `handoff`
+   `9e6e015`), 0 permisos perdidos, cambios residuales commiteados en cada repo; registro podado (22 rutas).
+   Antes, con canario en `entorno-ia-campaña`, aparecieron y se arreglaron dos bugs de `install.sh` (`71e32b2`): el
+   `.gitignore` sumaba una línea en blanco en cada update, y el bloque ignoraba archivos que el proyecto versiona.
+   **Regla:** correr un update siempre primero en un proyecto canario y dos veces (idempotencia) antes del resto.
+4. **R2.7:** medir la comunicación entre agentes sobre 6 sesiones reales (el punto 3 ya está: se puede empezar).
 5. **Fase 5:** con ~500 muestras, sacar umbrales para R5.2 (admisión) y R5.3 (vigilante); R5.4 (shim de Docker)
    solo si la medición muestra contenedores sin límites.
 6. **Hook:** avisa de un `go test -tags integracion` escrito dentro de un heredoc (solo crea el script, no lo
